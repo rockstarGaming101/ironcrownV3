@@ -978,7 +978,12 @@ object BattleEngine {
         var nextRanged = hero.isRanged
 
         if (hero.isRanged && nextAmmo > 0) {
-            SoundManager.playArrowShoot()
+            SoundManager.playArrowLooseAt(
+                isCrossbow = hero.isCrossbow,
+                isJavelin = false,
+                intensity = 1.0f,
+                pan = 0f
+            )
             nextAmmo = (nextAmmo - 1).coerceAtLeast(0)
             if (nextAmmo == 0) {
                 nextRanged = false
@@ -1130,10 +1135,14 @@ object BattleEngine {
                     )
                 }
             }
+            val heroHeavy = hero.weaponKind == WeaponKind.TWO_HANDED || isGallopCharge
             when {
-                blockedAny -> SoundManager.playShieldBlock()
-                hitAny -> SoundManager.playSwordClash()
-                else -> SoundManager.playSwordSwing()
+                blockedAny -> SoundManager.playShieldBlockAt(intensity = 1.0f, pan = 0f)
+                hitAny -> {
+                    SoundManager.playMeleeHit(intensity = 1.0f, pan = 0f, isHeavy = heroHeavy)
+                    SoundManager.playSwordClashAt(intensity = 0.72f, pan = 0f)
+                }
+                else -> SoundManager.playSwordSwingAt(intensity = 0.94f, pan = 0f, isHeavy = heroHeavy)
             }
         }
 
@@ -1190,7 +1199,7 @@ object BattleEngine {
 
         var nextAmmo = hero.ammo
         if (hero.isRanged && nextAmmo > 0) {
-            SoundManager.playArrowShoot()
+            SoundManager.playArrowLooseAt(isCrossbow = hero.isCrossbow, isJavelin = false, intensity = 1.0f, pan = 0f)
             nextAmmo = (nextAmmo - 1).coerceAtLeast(0)
             val ang = hero.facingAngle
             newProjectiles.add(
@@ -1214,7 +1223,7 @@ object BattleEngine {
             )
             newPops.add(DamagePop("PIERCING SHOT!", hero.x, hero.y - 26f, 0xFFF3D58DL))
         } else {
-            SoundManager.playHeavyBash()
+            SoundManager.playHeavyBashAt(intensity = 1.0f, pan = 0f)
             val reach = 74f
             if (gate != null && !gate.isBreached && abs(hero.x - gate.x) < gate.width / 2f + 40f && abs(hero.y - gate.y) < 65f) {
                 val gDmg = hero.attack * 2.6f
@@ -1429,9 +1438,23 @@ object BattleEngine {
         }
     }
 
+    private fun spatialIntensity(listenerX: Float, listenerY: Float, x: Float, y: Float): Float {
+        val d = hypot(x - listenerX, y - listenerY)
+        return (1.0f - (d / 1150f)).coerceIn(0.22f, 0.94f)
+    }
+
+    private fun spatialPan(listenerX: Float, x: Float): Float =
+        ((x - listenerX) / 520f).coerceIn(-0.72f, 0.72f)
+
     fun stepBattle(state: BattleState, rawDt: Float): BattleState {
-        if (state.isFinished || state.isDeploymentPhase || state.isPaused || !rawDt.isFinite() || rawDt <= 0f) return state
+        if (state.isFinished || state.isDeploymentPhase || state.isPaused || !rawDt.isFinite() || rawDt <= 0f) {
+            SoundManager.setBattleAmbience(0.08f, isActiveCombat = false)
+            return state
+        }
         val dt = (rawDt * state.battleSpeed).coerceAtMost(0.05f)
+        val listenerX = state.heroUnit?.x ?: (state.arenaWidth * 0.5f)
+        val listenerY = state.heroUnit?.y ?: (state.arenaHeight * 0.5f)
+        var combatAudioHits = 0
 
         val units = state.units.toMutableList()
         val projectiles = state.projectiles.toMutableList()
@@ -1708,7 +1731,11 @@ object BattleEngine {
                             val nextGate = curGate.copy(hp = (curGate.hp - u.attack * 0.95f).coerceAtLeast(0f))
                             gate = nextGate
                             usedAttack = true
-                            SoundManager.playHeavyBash()
+                            SoundManager.playHeavyBashAt(
+                                intensity = spatialIntensity(listenerX, listenerY, u.x, u.y),
+                                pan = spatialPan(listenerX, u.x)
+                            )
+                            combatAudioHits++
                             if (nextGate.isBreached) {
                                 nextShakeTimer = max(nextShakeTimer, 0.55f)
                                 killFeed.add(0, "The fortress gate is breached! Push into the Keep!")
@@ -1885,7 +1912,13 @@ object BattleEngine {
                         usedAttack = true
                         threwJavelin = true
                         curThrowAmmo -= 1
-                        SoundManager.playArrowShoot()
+                        SoundManager.playArrowLooseAt(
+                            isCrossbow = false,
+                            isJavelin = true,
+                            intensity = spatialIntensity(listenerX, listenerY, u.x, u.y),
+                            pan = spatialPan(listenerX, u.x)
+                        )
+                        combatAudioHits++
                         val javSpeed = 455f
                         val ang = facing + (Random.nextFloat() - 0.5f) * 0.07f
                         val flightTime = (dist / javSpeed).coerceIn(0.10f, 0.65f)
@@ -1922,7 +1955,13 @@ object BattleEngine {
                         val atkBuff = if (u.isPlayerTeam && rallyActive) 1.25f else 1f
                         if (curRanged && curAmmo > 0) {
                             curAmmo -= 1
-                            SoundManager.playArrowShoot()
+                            SoundManager.playArrowLooseAt(
+                                isCrossbow = u.isCrossbow,
+                                isJavelin = false,
+                                intensity = spatialIntensity(listenerX, listenerY, u.x, u.y),
+                                pan = spatialPan(listenerX, u.x)
+                            )
+                            combatAudioHits++
                             val projSpeed = when {
                                 u.isCrossbow -> 595f
                                 u.isMounted -> 485f
@@ -1985,7 +2024,15 @@ object BattleEngine {
                             }
                             val mitigated = (dmg - enemy.armor * 0.34f).coerceAtLeast(5f) * blockFactor
                             val newHp = enemy.hp - mitigated
-                            if (blocked) SoundManager.playShieldBlock() else SoundManager.playSwordClash()
+                            val sInt = spatialIntensity(listenerX, listenerY, enemy.x, enemy.y)
+                            val sPan = spatialPan(listenerX, enemy.x)
+                            combatAudioHits++
+                            when {
+                                blocked -> SoundManager.playShieldBlockAt(intensity = sInt, pan = sPan)
+                                curWeaponKind == WeaponKind.TWO_HANDED -> SoundManager.playMeleeHit(intensity = sInt, pan = sPan, isHeavy = true)
+                                enemy.hasShield || enemy.armor >= 18f || Random.nextFloat() < 0.55f -> SoundManager.playSwordClashAt(intensity = sInt, pan = sPan)
+                                else -> SoundManager.playMeleeHit(intensity = sInt, pan = sPan, isHeavy = false)
+                            }
 
                             if (nextParticles.size < 95 && Random.nextFloat() < 0.45f) {
                                 spawnSparks(nextParticles, enemy.x, enemy.y, if (blocked) 0xFFF3D58DL else 0xFFA62626L, 2)
@@ -2007,7 +2054,7 @@ object BattleEngine {
                             val resVx = if (isAntiCavHit && enemySpeed > 65f) -enemy.vx * 0.25f else enemy.vx + (hitDx / hitD) * kbScale
                             val resVy = if (isAntiCavHit && enemySpeed > 65f) -enemy.vy * 0.25f else enemy.vy + (hitDy / hitD) * kbScale
                             if (newHp <= 0f) {
-                                SoundManager.playDeathToll()
+                                SoundManager.playDeathFallAt(intensity = sInt, pan = sPan)
                                 val slain = enemy.isCommanderLord && state.battleType != BattleType.TOURNAMENT && Random.nextFloat() < 0.12f
                                 units[nearestEnemyIdx] = enemy.copy(
                                     hp = 0f, vx = resVx * 0.65f, vy = resVy * 0.65f,
@@ -2088,7 +2135,11 @@ object BattleEngine {
                                             val kinetic = 0.5f * uMass * (uSpeed / 60f) * (uSpeed / 60f)
                                             val counterDmg = (other.attack * 1.38f + kinetic * 6.5f - u.armor * 0.20f).coerceAtLeast(15f)
                                             selfHpAfterBrace -= counterDmg
-                                            SoundManager.playHeavyBash()
+                                            SoundManager.playHeavyBashAt(
+                                                intensity = spatialIntensity(listenerX, listenerY, u.x, u.y),
+                                                pan = spatialPan(listenerX, u.x)
+                                            )
+                                            combatAudioHits++
                                             spawnDust(nextParticles, u.x, u.y, 2)
                                             spawnSparks(nextParticles, u.x, u.y, 0xFFF3D58DL, 3)
                                             if (nextPops.size < 20) {
@@ -2131,7 +2182,10 @@ object BattleEngine {
             }
 
             if (selfHpAfterBrace <= 0f) {
-                SoundManager.playDeathToll()
+                SoundManager.playDeathFallAt(
+                    intensity = spatialIntensity(listenerX, listenerY, u.x, u.y),
+                    pan = spatialPan(listenerX, u.x)
+                )
                 val slain = u.isCommanderLord && state.battleType != BattleType.TOURNAMENT && Random.nextFloat() < 0.12f
                 units[i] = u.copy(hp = 0f, alive = false, hitFlashTimer = 0.2f, hitRecoilTimer = 0.26f, deathTimer = 6.5f, slainInBattle = slain)
                 continue
@@ -2167,7 +2221,10 @@ object BattleEngine {
                 else -> (u.chargeMomentum - dt * 1.1f).coerceAtLeast(0f)
             }
             if (u.isMounted && (vx * vx + vy * vy) > 7800f && Random.nextFloat() < 0.022f) {
-                SoundManager.playCavalryCharge()
+                SoundManager.playCavalryChargeAt(
+                    intensity = spatialIntensity(listenerX, listenerY, u.x, u.y),
+                    pan = spatialPan(listenerX, u.x)
+                )
             }
             if (u.isMounted && curMoveSpd > 76f && Random.nextFloat() < 0.065f) {
                 spawnDust(nextParticles, u.x, u.y, 1)
@@ -2308,7 +2365,15 @@ object BattleEngine {
                                     val effArmor = u.armor * (1f - p.armorPierce.coerceIn(0f, 0.7f))
                                     val dmg = ((p.damage * highGroundBonus - effArmor * 0.28f).coerceAtLeast(6f)) * shieldCut
                                     val nextHp = u.hp - dmg
-                                    if (blocked) SoundManager.playShieldBlock() else SoundManager.playSwordClash()
+                                    val pInt = spatialIntensity(listenerX, listenerY, u.x, u.y)
+                                    val pPan = spatialPan(listenerX, u.x)
+                                    combatAudioHits++
+                                    SoundManager.playArrowImpactAt(
+                                        blocked = blocked,
+                                        isJavelin = p.isJavelin,
+                                        intensity = pInt,
+                                        pan = pPan
+                                    )
                                     if (nextParticles.size < 96) {
                                         spawnSparks(nextParticles, u.x, u.y, if (blocked) 0xFFFFE58FL else 0xFFD93829L, if (blocked) 4 else 5)
                                         if (!blocked) spawnDust(nextParticles, u.x, u.y, 1)
@@ -2316,7 +2381,7 @@ object BattleEngine {
                                     val projLen = hypot(nVx, nVy).coerceAtLeast(1f)
                                     val hitImp = (if (p.isJavelin) 128f else 62f) / u.mass.coerceAtLeast(0.8f)
                                     if (nextHp <= 0f) {
-                                        SoundManager.playDeathToll()
+                                        SoundManager.playDeathFallAt(intensity = pInt, pan = pPan)
                                         val slain = u.isCommanderLord && state.battleType != BattleType.TOURNAMENT && Random.nextFloat() < 0.12f
                                         units[uIdx] = u.copy(
                                             hp = 0f, vx = u.vx + (nVx / projLen) * hitImp * 0.7f, vy = u.vy + (nVy / projLen) * hitImp * 0.7f,
@@ -2463,7 +2528,7 @@ object BattleEngine {
                     ramProg = (ramProg + pushSpeed * dt).coerceAtMost(1f)
                     if (ramProg >= 0.98f) {
                         killFeed.add(0, "Battering ram reached the main gate!")
-                        SoundManager.playHeavyBash()
+                        SoundManager.playGateSlam()
                     }
                 } else {
                     // Continuous pounding slams on the gate!
@@ -2472,7 +2537,7 @@ object BattleEngine {
                     if (nowTick > prevTick) {
                         val ramDmg = 52f + ramEscorts.coerceAtMost(6) * 7f
                         gateHp = (gateHp - ramDmg).coerceAtLeast(0f)
-                        SoundManager.playHeavyBash()
+                        SoundManager.playGateSlam()
                         spawnSparks(nextParticles, g.x, g.y + 8f, 0xFFE5B55CL, 7)
                         spawnDust(nextParticles, g.x, g.y + 18f, 4)
                         if (nextPops.size < 28) nextPops.add(DamagePop("RAM -${ramDmg.toInt()}!", g.x, g.y - 26f, 0xFFFFD166L))
@@ -2513,7 +2578,7 @@ object BattleEngine {
                 if (oilCd <= 0f) {
                     oilCd = 7.5f
                     oilFlash = 1.4f
-                    SoundManager.playHeavyBash()
+                    SoundManager.playOilSizzle()
                     spawnSparks(nextParticles, g.x, g.y + 24f, 0xFFFF7A18L, 12)
                     spawnDust(nextParticles, g.x, g.y + 32f, 5)
                     if (nextPops.size < 28) nextPops.add(DamagePop("BOILING OIL!", g.x, g.y - 34f, 0xFFFF7A18L))
@@ -2587,6 +2652,9 @@ object BattleEngine {
         val heroDead = heroAfter?.alive == false
         val finished = keepVictoryTriggered || enemyAlive == 0 || playerAlive == 0 || (state.battleType == BattleType.TOURNAMENT && heroDead)
         val playerWon = if (keepVictoryTriggered) keepAttackerWon else (enemyAlive == 0 && !(state.battleType == BattleType.TOURNAMENT && heroDead))
+
+        val intensity = ((combatAudioHits / 5f) + ((activePlayerCount + activeEnemyCount) / 140f)).coerceIn(0.10f, 1.0f)
+        SoundManager.setBattleAmbience(intensity, isActiveCombat = !finished)
 
         return state.copy(
             units = units,

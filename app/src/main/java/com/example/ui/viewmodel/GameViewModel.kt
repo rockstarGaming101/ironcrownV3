@@ -121,22 +121,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     init {
         SoundManager.init(application)
         viewModelScope.launch(Dispatchers.IO) {
-            delay(500L)
             if (SoundManager.desiredMode == MusicMode.NONE) {
                 SoundManager.setMusicMode(MusicMode.TITLE)
             }
-            delay(3000L)
             try {
                 CalradiaNavGraph.isWalkableLand(1600f, 1000f)
-                delay(450L)
                 WorldMath.prewarmCampaignTerrain()
-                delay(450L)
                 try { CampaignMap3DRenderer.prewarm() } catch (_: Throwable) {}
-                delay(450L)
                 try { PbrMaterialBank.prewarm(application) } catch (_: Throwable) {}
-                delay(450L)
                 try { MedievalModelLibrary.prewarm(application) } catch (_: Throwable) {}
-                delay(450L)
                 try { SkinnedModelBank.prewarmCommon(application) } catch (_: Throwable) {}
             } catch (_: Throwable) {
             }
@@ -2486,7 +2479,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 }
 
                 val workMs = (System.nanoTime() - stepStartNs) / 1_000_000L
-                delay(if (committed) (33L - workMs).coerceAtLeast(10L) else 33L)
+                delay(if (committed) (16L - workMs).coerceAtLeast(4L) else 16L)
             }
         }
     }
@@ -2533,7 +2526,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     continue
                 }
                 val nowNs = System.nanoTime()
-                val dt = ((nowNs - lastNs) / 1_000_000_000f).coerceIn(0.010f, 0.033f)
+                val dt = ((nowNs - lastNs) / 1_000_000_000f).coerceIn(0.004f, 0.033f)
                 lastNs = nowNs
                 val inputBattle = b.copy(
                     joystickDx = battleJoystickDx,
@@ -2564,7 +2557,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
                 val workMs = (System.nanoTime() - stepStartNs) / 1_000_000L
-                delay(if (committed) (33L - workMs).coerceAtLeast(10L) else 33L)
+                delay(if (committed) (16L - workMs).coerceAtLeast(4L) else 16L)
             }
         }
     }

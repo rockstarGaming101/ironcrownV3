@@ -140,6 +140,9 @@ class CampaignMap3DRenderer(private val appContext: Context) : GLSurfaceView.Ren
     @Volatile
     var isSceneFullyReady = false
         private set
+    @Volatile
+    var onFirstFrameRendered: (() -> Unit)? = null
+    private var notifiedFirstFrame = false
     private var glInitialized = false
     private var initStage = 0
     private var frameCounter = 0
@@ -162,10 +165,11 @@ class CampaignMap3DRenderer(private val appContext: Context) : GLSurfaceView.Ren
         }
         glContext = curCtx
         glInitialized = false
+        notifiedFirstFrame = false
         initStage = 0
         frameCounter = 0
 
-        GLES30.glClearColor(0.32f, 0.58f, 0.84f, 1f)
+        GLES30.glClearColor(0.08f, 0.16f, 0.23f, 1f)
         GLES30.glEnable(GLES30.GL_DEPTH_TEST)
         GLES30.glEnable(GLES30.GL_CULL_FACE)
         GLES30.glCullFace(GLES30.GL_BACK)
@@ -176,6 +180,9 @@ class CampaignMap3DRenderer(private val appContext: Context) : GLSurfaceView.Ren
         when (initStage) {
             0 -> {
                 skyProg = MedievalShaders.SkyProgram()
+                terrainProg = MedievalShaders.TerrainProgram()
+                instProg = MedievalShaders.InstancedProgram()
+                skinnedProg = MedievalShaders.SkinnedProgram()
                 dummyScarTexId = MedievalShaders.createDummy2DTexture()
                 shadowFrameCounter = 0
                 lastShadowCamX = -9999f
@@ -197,44 +204,15 @@ class CampaignMap3DRenderer(private val appContext: Context) : GLSurfaceView.Ren
                 initStage = 1
             }
             1 -> {
-                shadowFbo = ShadowMapFbo(2048)
+                texBank = PbrMaterialBank(appContext, deferredUpload = false)
+                meshes = MedievalModelLibrary(appContext, deferredUpload = true)
+                skinnedBank = SkinnedModelBank(appContext)
+                uploadCachedCampaignTerrain()
                 initStage = 2
             }
             2 -> {
-                terrainProg = MedievalShaders.TerrainProgram()
-                initStage = 3
-            }
-            3 -> {
-                instProg = MedievalShaders.InstancedProgram()
-                shadowInstProg = MedievalShaders.ShadowInstancedProgram()
-                initStage = 4
-            }
-            4 -> {
-                skinnedProg = MedievalShaders.SkinnedProgram()
-                shadowSkinnedProg = MedievalShaders.ShadowSkinnedProgram()
-                initStage = 5
-            }
-            5 -> {
-                texBank = PbrMaterialBank(appContext, deferredUpload = true)
-                initStage = 6
-            }
-            6 -> {
-                meshes = MedievalModelLibrary(appContext, deferredUpload = true)
-                skinnedBank = SkinnedModelBank(appContext)
-                initStage = 7
-            }
-            7 -> {
-                if (texBank?.uploadNextStage() != false) {
-                    initStage = 8
-                }
-            }
-            8 -> {
-                uploadCachedCampaignTerrain()
-                initStage = 9
-            }
-            9 -> {
-                if (meshes?.uploadNextBatch(maxMeshes = 2, maxBudgetNs = 2_500_000L) != false) {
-                    initStage = 10
+                if (meshes?.uploadNextBatch(maxMeshes = 28, maxBudgetNs = 14_000_000L) != false) {
+                    initStage = 3
                     glInitialized = true
                 }
             }
@@ -258,6 +236,7 @@ class CampaignMap3DRenderer(private val appContext: Context) : GLSurfaceView.Ren
         shadowFbo = null
         postProcess.resetGl()
         isSceneFullyReady = false
+        notifiedFirstFrame = false
         glInitialized = false
         initStage = 0
         frameCounter = 0
@@ -298,14 +277,13 @@ class CampaignMap3DRenderer(private val appContext: Context) : GLSurfaceView.Ren
     override fun onDrawFrame(gl: GL10?) {
         val frameStartNs = System.nanoTime()
         if (!hasValidGlContext()) return
-        if (frameCounter < 2) {
-            frameCounter++
-            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
-            return
-        }
         frameCounter++
         if (!glInitialized) {
             stepGlInit()
+            if (!glInitialized) {
+                GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+                return
+            }
         }
         val snap = snapshot
         if (snap == null) {
@@ -415,13 +393,10 @@ class CampaignMap3DRenderer(private val appContext: Context) : GLSurfaceView.Ren
             }
         }
 
-        val useHdr = if (fullSceneReady) postProcess.stepInit(viewW, viewH) else false
-        if (useHdr) {
-            postProcess.beginSceneCapture()
-        } else {
-            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
-            GLES30.glViewport(0, 0, viewW, viewH)
-        }
+        // Direct ACES SDR pass eliminates 10 full-screen RGBA16F post-process passes for smooth 60 FPS on mobile.
+        val useHdr = false
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glViewport(0, 0, viewW, viewH)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
 
         if (sk != null && sk.programId != 0 && skyVao != 0 && Matrix.invertM(invVpMat, 0, vpMat, 0)) {
@@ -539,18 +514,9 @@ class CampaignMap3DRenderer(private val appContext: Context) : GLSurfaceView.Ren
             }
         }
 
-        if (useHdr) {
-            val nightBlend = if (isNight) 0.92f else (twilight * 0.25f)
-            postProcess.endAndComposite(
-                bloomStrength = if (isNight) 0.14f else 0.07f,
-                sharpenStrength = 0.24f,
-                exposure = if (isNight) 1.05f else 0.92f,
-                nightFactor = nightBlend,
-                aoStrength = 0f,
-                clarityStrength = 0.04f,
-                nearPlane = 6f,
-                farPlane = 4400f
-            )
+        if (fullSceneReady && !notifiedFirstFrame) {
+            notifiedFirstFrame = true
+            onFirstFrameRendered?.invoke()
         }
     }
 
@@ -1426,6 +1392,6 @@ class CalradiaGLSurfaceView(context: Context) : EglTextureView(context) {
     }
 
     fun updatePowerState(paused: Boolean, targetX: Float, targetZ: Float, zoom: Float, yawRad: Float) {
-        setTargetFrameIntervalMs(33L)
+        setTargetFrameIntervalMs(16L)
     }
 }

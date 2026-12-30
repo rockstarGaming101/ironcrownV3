@@ -67,6 +67,9 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
     @Volatile
     var isSceneFullyReady = false
         private set
+    @Volatile
+    var onFirstFrameRendered: (() -> Unit)? = null
+    private var notifiedFirstFrame = false
     private var glInitialized = false
     private var initStage = 0
     private var frameCounter = 0
@@ -78,8 +81,10 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
     private var lastTerrainH: Int = -1
     private var cachedObstaclesRef: List<BattleObstacle>? = null
     private var cachedObstacleHeights = FloatArray(0)
-    private val grassScatterData = FloatArray(7600 * 4)
+    private val grassScatterData = FloatArray(2800 * 4)
     private var grassScatterCount = 0
+    private val rockScatterData = FloatArray(360 * 5)
+    private var rockScatterCount = 0
 
     // Reusable per-frame instance batches (weapons, shields, projectiles, structures, props & flora)
     private val swordBatch = InstanceBatch(64)
@@ -250,10 +255,11 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
         }
         glContext = curCtx
         glInitialized = false
+        notifiedFirstFrame = false
         initStage = 0
         frameCounter = 0
 
-        GLES30.glClearColor(0.38f, 0.64f, 0.88f, 1f)
+        GLES30.glClearColor(0.11f, 0.16f, 0.20f, 1f)
         GLES30.glEnable(GLES30.GL_DEPTH_TEST)
         GLES30.glEnable(GLES30.GL_CULL_FACE)
         GLES30.glCullFace(GLES30.GL_BACK)
@@ -264,6 +270,9 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
         when (initStage) {
             0 -> {
                 skyProg = MedievalShaders.SkyProgram()
+                terrainProg = MedievalShaders.TerrainProgram()
+                instProg = MedievalShaders.InstancedProgram()
+                skinnedProg = MedievalShaders.SkinnedProgram()
                 dummyScarTexId = MedievalShaders.createDummy2DTexture()
                 shadowRenderedOnce = false
                 lastShadowFocusX = -9999f
@@ -284,51 +293,21 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
                 initStage = 1
             }
             1 -> {
-                shadowFbo = ShadowMapFbo(2048)
+                if (battleForTerrain == null) return
+                texBank = PbrMaterialBank(appContext, deferredUpload = false)
+                meshes = MedievalModelLibrary(appContext, deferredUpload = true)
+                skinnedBank = SkinnedModelBank(appContext)
+                rebuildTerrainAndScatter(battleForTerrain)
+                lastTerrainType = battleForTerrain.battleType
+                lastTerrainBiome = battleForTerrain.biome
+                lastTerrainSeed = battleForTerrain.terrainSeed
+                lastTerrainW = battleForTerrain.arenaWidth.toInt()
+                lastTerrainH = battleForTerrain.arenaHeight.toInt()
                 initStage = 2
             }
             2 -> {
-                terrainProg = MedievalShaders.TerrainProgram()
-                initStage = 3
-            }
-            3 -> {
-                instProg = MedievalShaders.InstancedProgram()
-                shadowInstProg = MedievalShaders.ShadowInstancedProgram()
-                initStage = 4
-            }
-            4 -> {
-                skinnedProg = MedievalShaders.SkinnedProgram()
-                shadowSkinnedProg = MedievalShaders.ShadowSkinnedProgram()
-                initStage = 5
-            }
-            5 -> {
-                texBank = PbrMaterialBank(appContext, deferredUpload = true)
-                initStage = 6
-            }
-            6 -> {
-                meshes = MedievalModelLibrary(appContext, deferredUpload = true)
-                skinnedBank = SkinnedModelBank(appContext)
-                initStage = 7
-            }
-            7 -> {
-                if (texBank?.uploadNextStage() != false) {
-                    initStage = 8
-                }
-            }
-            8 -> {
-                if (battleForTerrain != null) {
-                    rebuildTerrainAndScatter(battleForTerrain)
-                    lastTerrainType = battleForTerrain.battleType
-                    lastTerrainBiome = battleForTerrain.biome
-                    lastTerrainSeed = battleForTerrain.terrainSeed
-                    lastTerrainW = battleForTerrain.arenaWidth.toInt()
-                    lastTerrainH = battleForTerrain.arenaHeight.toInt()
-                    initStage = 9
-                }
-            }
-            9 -> {
-                if (meshes?.uploadNextBatch(maxMeshes = 2, maxBudgetNs = 2_500_000L) != false) {
-                    initStage = 10
+                if (meshes?.uploadNextBatch(maxMeshes = 28, maxBudgetNs = 14_000_000L) != false) {
+                    initStage = 3
                     glInitialized = true
                 }
             }
@@ -357,6 +336,7 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
         postProcess.resetGl()
         persistence.resetGl()
         isSceneFullyReady = false
+        notifiedFirstFrame = false
         glInitialized = false
         initStage = 0
         frameCounter = 0
@@ -398,15 +378,14 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
     override fun onDrawFrame(gl: GL10?) {
         val frameStartNs = System.nanoTime()
         if (!hasValidGlContext()) return
-        if (frameCounter < 2) {
-            frameCounter++
-            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
-            return
-        }
         frameCounter++
         val snap = snapshot
         if (!glInitialized) {
             stepGlInit(snap?.battle)
+            if (!glInitialized) {
+                GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+                return
+            }
         }
         if (snap == null) {
             GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
@@ -526,14 +505,10 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
             }
         }
 
-        // 2) Main Forward Pass (true linear HDR into PostProcessPipeline FBO once scene is ready, else direct SDR fallback)
-        val useHdr = if (fullSceneReady) postProcess.stepInit(viewW, viewH) else false
-        if (useHdr) {
-            postProcess.beginSceneCapture()
-        } else {
-            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
-            GLES30.glViewport(0, 0, viewW, viewH)
-        }
+        // 2) Direct ACES SDR pass eliminates 10 full-screen RGBA16F post-process passes for locked 60 FPS on mobile.
+        val useHdr = false
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glViewport(0, 0, viewW, viewH)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
 
         val isOvercastBiome = battle.biome == BattleBiome.FOREST ||
@@ -688,18 +663,9 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
             }
         }
 
-        // 3) Full-Frame Linear HDR Composite: Contact SSAO + 4-Level Dual-Kawase Bloom + Local Clarity + ACES Film Grade + CAS Sharpening
-        if (useHdr) {
-            postProcess.endAndComposite(
-                bloomStrength = if (isOvercastBiome) 0.06f else 0.08f,
-                sharpenStrength = 0.25f,
-                exposure = 0.92f,
-                nightFactor = 0f,
-                aoStrength = 0f,
-                clarityStrength = 0.04f,
-                nearPlane = if (snap.followHero) 1.2f else 10f,
-                farPlane = if (snap.followHero) 2800f else 4200f
-            )
+        if (fullSceneReady && !notifiedFirstFrame) {
+            notifiedFirstFrame = true
+            onFirstFrameRendered?.invoke()
         }
     }
 
@@ -1457,10 +1423,10 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
                 )
             }
         }
-        // Dense foreground meadow grass around active camera focus (both Arena edges and Isometric battles!)
+        // Optimized foreground meadow grass around active camera focus
         if (battle.battleType != BattleType.TOURNAMENT && battle.biome != BattleBiome.DESERT) {
-            val step = if (followHero) 5.8f else 9.2f
-            val gridSpan = if (followHero) 12 else 12
+            val step = if (followHero) 8.4f else 13.0f
+            val gridSpan = 7
             val baseCx = floor(focusX / step).toInt()
             val baseCz = floor(focusZ / step).toInt()
             for (dzCell in -gridSpan..gridSpan) {
@@ -1479,11 +1445,11 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
                     if (!isSiegeMap && abs(gz - roadZ) < 18f) continue
                     val gy = WorldMath.battleTerrainHeight(battle.battleType, gx, gz, w, h, battle.biome, battle.terrainSeed)
                     if (!WorldMath.isSphereInFrustum(frustumPlanes, gx, gy + 2f, gz, 6f)) continue
-                    val sc = 2.0f + ((hSeed ushr 16) and 3) * 0.36f
+                    val sc = 2.35f + ((hSeed ushr 16) and 3) * 0.40f
                     grassBatch.add(
                         gx, gy - 0.08f, gz,
                         yawRad = ((hSeed ushr 20) and 0xFF) * 0.025f,
-                        sx = sc, sy = sc * 1.15f, sz = sc,
+                        sx = sc, sy = sc * 1.10f, sz = sc,
                         windPhase = gx * 0.08f + gz * 0.06f,
                         alphaFlag = 1f
                     )
@@ -1491,24 +1457,25 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
             }
         }
 
-        // Scattered photorealistic pebbles & field stones grounding roads, meadows & siege approaches
+        // Pre-baked scattered pebbles & field stones (zero per-frame terrain height evaluations)
         if (battle.battleType != BattleType.TOURNAMENT) {
-            val stoneRangeSq = if (followHero) 360f * 360f else 780f * 780f
-            val baseRng = (battle.battleType.ordinal * 31 + battle.terrainSeed) and 0xFFFF
-            for (sIdx in 0 until 900) {
-                val hSeed = ((sIdx + 17) * 73856093) xor (baseRng * 19349663)
-                val sx = 45f + ((hSeed and 0xFFF) / 4095f) * (w - 90f)
-                val sz = 45f + (((hSeed ushr 12) and 0xFFF) / 4095f) * (h - 90f)
+            val stoneRangeSq = if (followHero) 340f * 340f else 720f * 720f
+            var rIdx = 0
+            while (rIdx < rockScatterCount) {
+                val base = rIdx * 5
+                val sx = rockScatterData[base]
+                val sy = rockScatterData[base + 1]
+                val sz = rockScatterData[base + 2]
+                val rYaw = rockScatterData[base + 3]
+                val rScale = rockScatterData[base + 4]
+                rIdx++
                 val dx = sx - focusX
                 val dz = sz - focusZ
                 if (dx * dx + dz * dz > stoneRangeSq) continue
-                if (isSiegeMap && sz < wallZ + 8f) continue
-                val sy = WorldMath.battleTerrainHeight(battle.battleType, sx, sz, w, h, battle.biome, battle.terrainSeed)
                 if (!WorldMath.isSphereInFrustum(frustumPlanes, sx, sy + 2f, sz, 10f)) continue
-                val rScale = 0.55f + ((hSeed ushr 24) and 0xF) / 15f * 0.95f
                 rockBatch.add(
                     sx, sy - 0.18f, sz,
-                    yawRad = ((hSeed ushr 8) and 0xFF) * 0.025f,
+                    yawRad = rYaw,
                     sx = rScale * 1.25f, sy = rScale * 0.52f, sz = rScale * 0.95f
                 )
             }
@@ -2720,9 +2687,10 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
         GLES30.glBindVertexArray(0)
 
         grassScatterCount = 0
+        rockScatterCount = 0
         if (!isArena) {
             val rng = Random(4201 + battle.battleType.ordinal * 31 + battle.terrainSeed)
-            for (i in 0 until 7600) {
+            for (i in 0 until 2800) {
                 val gx = 40f + rng.nextFloat() * (w - 80f)
                 val gz = 40f + rng.nextFloat() * (h - 80f)
                 if (isSiege && gz < wallZ + 12f) continue
@@ -2736,6 +2704,22 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
                 grassScatterData[base + 2] = gz
                 grassScatterData[base + 3] = rng.nextFloat() * 6.283f
                 grassScatterCount++
+            }
+            val baseRng = (battle.battleType.ordinal * 31 + battle.terrainSeed) and 0xFFFF
+            for (sIdx in 0 until 360) {
+                val hSeed = ((sIdx + 17) * 73856093) xor (baseRng * 19349663)
+                val sx = 45f + ((hSeed and 0xFFF) / 4095f) * (w - 90f)
+                val sz = 45f + (((hSeed ushr 12) and 0xFFF) / 4095f) * (h - 90f)
+                if (isSiege && sz < wallZ + 8f) continue
+                val sy = WorldMath.battleTerrainHeight(battle.battleType, sx, sz, w, h, battle.biome, battle.terrainSeed)
+                val rScale = 0.55f + ((hSeed ushr 24) and 0xF) / 15f * 0.95f
+                val base = rockScatterCount * 5
+                rockScatterData[base] = sx
+                rockScatterData[base + 1] = sy
+                rockScatterData[base + 2] = sz
+                rockScatterData[base + 3] = ((hSeed ushr 8) and 0xFF) * 0.025f
+                rockScatterData[base + 4] = rScale
+                rockScatterCount++
             }
         }
     }
@@ -2756,6 +2740,6 @@ class BattleGLSurfaceView(context: Context) : EglTextureView(context) {
         targetZ: Float,
         yawRad: Float
     ) {
-        setTargetFrameIntervalMs(33L)
+        setTargetFrameIntervalMs(16L)
     }
 }

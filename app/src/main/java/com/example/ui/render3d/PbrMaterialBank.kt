@@ -937,7 +937,7 @@ class PbrMaterialBank(
     private var released = false
     private var uploadPhase = 0
     private var uploadCursor = 0
-    private val gpuTexSize: Int = if (context != null) RUNTIME_TEX_SIZE else TEX_SIZE
+    private val gpuTexSize: Int = TEX_SIZE
 
     val isAlbedoReady: Boolean get() = uploadPhase >= 2
     val isFullyUploaded: Boolean get() = uploadPhase >= 4
@@ -1005,7 +1005,7 @@ class PbrMaterialBank(
             if (exts.contains("GL_EXT_texture_filter_anisotropic")) {
                 val buf = FloatArray(1)
                 GLES30.glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, buf, 0)
-                buf[0].coerceIn(1f, 16f)
+                buf[0].coerceIn(1f, 4f)
             } else 1f
         } catch (_: Throwable) {
             1f
@@ -1016,22 +1016,9 @@ class PbrMaterialBank(
         if (released) return true
         when (uploadPhase) {
             0 -> {
-                val start = uploadCursor
-                val end = if (photoSpecForLayer(start) != null && context != null) {
-                    (start + 1).coerceAtMost(LAYER_COUNT)
-                } else {
-                    var e = start + 1
-                    if (e < LAYER_COUNT && (photoSpecForLayer(e) == null || context == null)) {
-                        e++
-                    }
-                    e.coerceAtMost(LAYER_COUNT)
-                }
-                uploadAlbedoRange(start, end)
-                uploadCursor = end
-                if (uploadCursor >= LAYER_COUNT) {
-                    uploadPhase = 1
-                    uploadCursor = 0
-                }
+                uploadAlbedoRange(0, LAYER_COUNT)
+                uploadCursor = LAYER_COUNT
+                uploadPhase = 1
             }
             1 -> {
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D_ARRAY, textureArrayId)
@@ -1041,13 +1028,9 @@ class PbrMaterialBank(
                 uploadCursor = 0
             }
             2 -> {
-                val start = uploadCursor
-                val end = (start + 2).coerceAtMost(LAYER_COUNT)
-                uploadPbrRange(start, end)
-                uploadCursor = end
-                if (uploadCursor >= LAYER_COUNT) {
-                    uploadPhase = 3
-                }
+                uploadPbrRange(0, LAYER_COUNT)
+                uploadCursor = LAYER_COUNT
+                uploadPhase = 3
             }
             3 -> {
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D_ARRAY, pbrParamArrayId)

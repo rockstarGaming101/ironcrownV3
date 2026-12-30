@@ -195,17 +195,13 @@ open class EglTextureView(context: Context) : TextureView(context), TextureView.
 
         override fun run() {
             try {
-                priority = (NORM_PRIORITY - 3).coerceAtLeast(MIN_PRIORITY)
-                // Let AndroidView attach and HWUI commit its initial SurfaceSyncGroup frame cleanly.
-                synchronized(lock) {
-                    if (!shouldExit) lock.wait(260L)
-                }
+                priority = (NORM_PRIORITY + 1).coerceAtMost(MAX_PRIORITY)
                 if (shouldExit) return
-                Thread.yield()
                 if (!initEgl()) return
                 synchronized(rendererLock) {
                     renderer.onSurfaceCreated(null, null)
                 }
+                var nextFrameNs = System.nanoTime()
 
                 while (true) {
                     var w: Int
@@ -241,16 +237,6 @@ open class EglTextureView(context: Context) : TextureView(context), TextureView.
                         }
                     }
 
-                    if (doResize && appliedBufferW != 0 && (appliedBufferW != w || appliedBufferH != h)) {
-                        // Yield on real window resize so wmsSync SurfaceSyncGroup finishes before FBO realloc.
-                        synchronized(lock) {
-                            if (!shouldExit) lock.wait(120L)
-                        }
-                        if (shouldExit) break
-                    }
-
-                    val frameStartNs = System.nanoTime()
-
                     synchronized(rendererLock) {
                         if (doResize) {
                             if (appliedBufferW != w || appliedBufferH != h) {
@@ -275,22 +261,26 @@ open class EglTextureView(context: Context) : TextureView(context), TextureView.
                         }
                     }
 
-                    // Cap render cadence to a fixed 30 FPS target (33 ms) so both campaign and battle
-                    // stay smooth and cool, while backing off further on slow/software frames.
-                    val elapsedMs = (System.nanoTime() - frameStartNs) / 1_000_000L
+                    // Crisp monotonic 60 FPS (16.67 ms) frame pacing with zero stutter-amplifying sleep backoff.
                     val frameCapMs = targetFrameMsProvider()
-                    val remainingMs = if (elapsedMs > 40L) {
-                        Thread.yield()
-                        maxOf((elapsedMs / 2L).coerceIn(16L, 220L), frameCapMs - elapsedMs)
-                    } else if (elapsedMs < frameCapMs) {
-                        (frameCapMs - elapsedMs).coerceAtLeast(1L)
+                    val frameIntervalNs = if (frameCapMs <= 16L) {
+                        FRAME_INTERVAL_60_FPS_NS
                     } else {
-                        0L
+                        frameCapMs * 1_000_000L
                     }
-                    if (remainingMs > 0L) {
+                    val nowNs = System.nanoTime()
+                    nextFrameNs += frameIntervalNs
+                    if (nextFrameNs < nowNs) {
+                        // Resync cleanly after an occasional overrun instead of bursting or sleeping extra.
+                        nextFrameNs = nowNs
+                    }
+                    val remainingNs = nextFrameNs - nowNs
+                    if (remainingNs >= 1_000_000L) {
+                        val waitMs = remainingNs / 1_000_000L
+                        val waitNanos = (remainingNs % 1_000_000L).toInt()
                         synchronized(lock) {
                             if (!shouldExit && !isPaused && events.isEmpty() && !sizeChanged) {
-                                lock.wait(remainingMs)
+                                lock.wait(waitMs, waitNanos)
                             }
                         }
                     }
@@ -463,6 +453,7 @@ open class EglTextureView(context: Context) : TextureView(context), TextureView.
     }
 
     private companion object {
-        const val DEFAULT_TARGET_FRAME_MS = 33L
+        const val DEFAULT_TARGET_FRAME_MS = 16L
+        const val FRAME_INTERVAL_60_FPS_NS = 16_666_667L
     }
 }

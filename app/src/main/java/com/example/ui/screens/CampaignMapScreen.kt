@@ -169,6 +169,7 @@ fun CampaignMapScreen(
     val textMeasurer = rememberTextMeasurer()
     val lifecycleOwner = LocalLifecycleOwner.current
     var glSurfaceRef by remember { mutableStateOf<CalradiaGLSurfaceView?>(null) }
+    var mapGlReady by remember { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner, glSurfaceRef) {
         val view = glSurfaceRef
@@ -202,7 +203,12 @@ fun CampaignMapScreen(
         // Realistic 3D Interactive Calradia World Map (GLES 3.0)
         AndroidView(
             factory = { ctx ->
-                CalradiaGLSurfaceView(ctx).also { glSurfaceRef = it }
+                CalradiaGLSurfaceView(ctx).also { view ->
+                    view.renderer.onFirstFrameRendered = {
+                        view.postDelayed({ mapGlReady = true }, 16L)
+                    }
+                    glSurfaceRef = view
+                }
             },
             update = { glView ->
                 glView.renderer.snapshot = CampaignRenderSnapshot(
@@ -216,9 +222,19 @@ fun CampaignMapScreen(
                 )
                 glView.updatePowerState(campaign.isPaused, effectiveTarget.x, effectiveTarget.y, zoom, camYawRad)
             },
-            onRelease = { glView -> glView.onPause() },
+            onRelease = { glView ->
+                glView.renderer.onFirstFrameRendered = null
+                glView.onPause()
+            },
             modifier = Modifier.fillMaxSize()
         )
+        if (!mapGlReady) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF142A3A))
+            )
+        }
 
         // Transparent Vector Labels & 3D Raycast Touch Overlay
         Canvas(

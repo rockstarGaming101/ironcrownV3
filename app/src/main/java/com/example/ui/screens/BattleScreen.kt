@@ -668,9 +668,15 @@ fun BattleScreen(
                     .fillMaxWidth()
                     .background(Color(0xFF1D2832))
             ) {
+                val battleViewReady = remember { mutableStateOf(false) }
                 AndroidView(
                     factory = { ctx ->
-                        BattleGLSurfaceView(ctx).also { glSurfaceRef = it }
+                        BattleGLSurfaceView(ctx).also { view ->
+                            view.renderer.onFirstFrameRendered = {
+                                view.postDelayed({ battleViewReady.value = true }, 16L)
+                            }
+                            glSurfaceRef = view
+                        }
                     },
                     update = { glView ->
                         glView.renderer.snapshot = BattleRenderSnapshot(
@@ -690,9 +696,19 @@ fun BattleScreen(
                             yawRad = camYawRad
                         )
                     },
-                    onRelease = { glView -> glView.onPause() },
+                    onRelease = { glView ->
+                        glView.renderer.onFirstFrameRendered = null
+                        glView.onPause()
+                    },
                     modifier = Modifier.fillMaxSize()
                 )
+                if (!battleViewReady.value) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFF1D2832))
+                    )
+                }
 
                 Canvas(
                     modifier = Modifier
