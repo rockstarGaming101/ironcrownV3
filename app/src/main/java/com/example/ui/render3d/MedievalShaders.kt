@@ -420,17 +420,7 @@ object MedievalShaders {
                 }
             }
 
-            // Subtle grounded battle wear
-            float mudGrime = clamp(fx.z, 0.0, 1.0);
-            float bloodStain = clamp(fx.w, 0.0, 1.0);
-            if (!isFoliage && !isPhotoLayer && abs(layerIdx - 11.0) > 0.5) {
-                float grimeMix = mudGrime * 0.24 * (1.0 - smoothstep(-0.25, 0.45, N.y));
-                baseSrgb = mix(baseSrgb, vec3(0.26, 0.20, 0.13), grimeMix);
-                if (bloodStain > 0.14) {
-                    float bPatch = smoothstep(0.60, 0.84, valueNoise(uv * 5.0 + worldPos.xz * 0.06)) * bloodStain * 0.55;
-                    baseSrgb = mix(baseSrgb, vec3(0.48, 0.07, 0.06), bPatch);
-                }
-            }
+            // Clean unit & horse surfaces (no smeared mud grime or blood patch decals)
 
             vec3 albedo = pow(clamp(baseSrgb, 0.0, 1.0), vec3(2.2));
 
@@ -960,8 +950,6 @@ object MedievalShaders {
                     hwG /= hwSum; hwS /= hwSum; hwR /= hwSum; hwN /= hwSum;
 
                     vec3 baseSrgb = grassCol * hwG + soilCol * hwS + rockCol * hwR + snowCol * hwN;
-                    baseSrgb = mix(baseSrgb, vec3(0.24, 0.18, 0.12), scarMud * 0.58);
-                    baseSrgb = mix(baseSrgb, vec3(0.44, 0.08, 0.07), scarBlood * 0.52);
 
                     // Natural muted shoreline blend without wetness sheen or shadow rings
                     float shoreMoss = (1.0 - smoothstep(uWaterLevel + 0.85, uWaterLevel + 3.2, vWorldPos.y)) * smoothstep(0.45, 0.82, microMottle) * wGrass;

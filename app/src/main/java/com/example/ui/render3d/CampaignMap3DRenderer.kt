@@ -959,10 +959,8 @@ class CampaignMap3DRenderer(private val appContext: Context) : GLSurfaceView.Ren
         val modelYaw = -headingRad
         val humanoidYaw = modelYaw + PI.toFloat() * 0.5f
         val seedTime = (abs(horseSeed) and 0xFF) * 0.13f
-        val phase = timeSec * 8.5f + seedTime
-        val bob = if (isMoving) abs(sin(phase)) * 0.08f * scale else 0f
-        val hy = gy + bob - 0.105f * scale
-        val gallopRoll = if (isMoving) sin(phase) * 0.045f else 0f
+        val hy = gy - 0.105f * scale
+        val gallopRoll = 0f
 
         val horsePath = IroncrownAssetCatalog.resolveHorseGlbPath(culture, horseSeed, if (isLord) 6 else 4)
         val horseGpu = skBank.getOrLoad(
@@ -982,23 +980,9 @@ class CampaignMap3DRenderer(private val appContext: Context) : GLSurfaceView.Ren
                 scratchLocal = scratchJointLocal,
                 scratchWorld = scratchJointWorld,
                 outSkinMats = hCmd.jointMats,
-                playbackRate = if (isMoving) 1.25f else 0.85f
+                playbackRate = if (isMoving) 1.0f else 0.85f
             )
             hCmd.tintR = tr; hCmd.tintG = tg; hCmd.tintB = tb; hCmd.tintA = if (isLord) 0.25f else 0.15f
-        }
-        // Trailing hoof dust behind marching armies & caravans (no discarded contact shadow quad)
-        if (isMoving) {
-            val puff = (timeSec * 2.2f + seedTime) % 1.0f
-            val bx = -cos(headingRad) * (0.95f * scale + puff * 6.5f)
-            val bz = -sin(headingRad) * (0.95f * scale + puff * 6.5f)
-            smokeBatch.add(
-                x + bx, gy + 0.8f + puff * 2.8f, z + bz,
-                yawRad = modelYaw + puff,
-                sx = 3.2f + puff * 3.8f, sy = 2.4f + puff * 2.6f, sz = 3.2f + puff * 3.8f,
-                tintR = 0.72f, tintG = 0.64f, tintB = 0.50f, tintBlend = 1f,
-                windPhase = seedTime,
-                alphaFlag = 0.55f + puff * 0.45f
-            )
         }
 
         val charPath = IroncrownAssetCatalog.resolveCharacterGlbPath(

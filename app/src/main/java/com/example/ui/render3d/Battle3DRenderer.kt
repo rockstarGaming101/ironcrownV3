@@ -576,7 +576,7 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
             GLES30.glUniform1f(tp.uTimeLoc, animTimeSec)
             GLES30.glUniform1f(tp.uWaterLevelLoc, waterLevel)
             GLES30.glUniform2f(tp.uArenaSizeLoc, battle.arenaWidth, battle.arenaHeight)
-            GLES30.glUniform1f(tp.uHasScarMapLoc, if (persistence.scarTexId != 0) 1f else 0f)
+            GLES30.glUniform1f(tp.uHasScarMapLoc, 0f)
             GLES30.glUniform1f(tp.uRainWetnessLoc, rainWetness)
             GLES30.glUniform1f(tp.uLinearHdrLoc, if (useHdr) 1f else 0f)
             GLES30.glUniform1i(tp.uPointLightCountLoc, ptLightCount)
@@ -599,7 +599,7 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
 
             // CRITICAL: Always bind uScarMap to unit 3 so sampler2D never collides with sampler2DArray on unit 0
             GLES30.glActiveTexture(GLES30.GL_TEXTURE3)
-            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, if (persistence.scarTexId != 0) persistence.scarTexId else dummyScarTexId)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, dummyScarTexId)
             GLES30.glUniform1i(tp.uScarMapLoc, 3)
 
             GLES30.glBindVertexArray(terrainVao)
@@ -1946,13 +1946,13 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
             relStrafe = sin(moveAngle - u.facingAngle)
         }
 
-        val walkFreq = if (u.isMounted) 8.8f else 6.6f
+        val walkFreq = if (u.isMounted) 6.0f else 6.4f
         val phase = timeSec * walkFreq + unitSeed
         val hitFlash = (u.hitFlashTimer / 0.18f).coerceIn(0f, 1f)
         val deathElapsed = if (!u.alive) persistence.deathElapsedSec(u.id, timeSec) else 0f
-        val mudGrime = persistence.mudOf(u.id)
-        val bloodStain = persistence.bloodOf(u.id)
-        val verticalBob = if (isMoving) abs(sin(phase)) * (if (u.isMounted) 0.09f else 0.03f) * moveWeight else 0f
+        val mudGrime = 0f
+        val bloodStain = 0f
+        val verticalBob = if (isMoving && !u.isMounted) abs(sin(phase)) * 0.018f * moveWeight else 0f
         val rimGlow = when {
             u.isHero -> 0.28f
             u.isCommanderLord -> 0.18f
@@ -1974,16 +1974,17 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
                 fallbackAssetPath = "ironcrown/horses/warhorse_bay.glb"
             )
             if (horseGpu != null) {
-                val horseY = if (u.alive) gy + verticalBob * 0.45f * scale else gy + 0.10f * scale
-                gallopRoll = if (u.alive) sin(phase) * 0.048f * moveWeight else 0f
-                val horseBank = if (u.alive) -relStrafe * 0.07f * moveWeight else 0f
+                // Keep hooves smoothly planted on the terrain (zero vertical pogo jumping!)
+                val horseY = if (u.alive) gy else gy + 0.10f * scale
+                gallopRoll = 0f
+                val horseBank = if (u.alive) -relStrafe * 0.035f * moveWeight else 0f
                 val horseClip = IroncrownAssetCatalog.selectHorseClip(
                     alive = u.alive,
                     moveSpeedRatio = moveWeight,
                     hitFlashTimer = if (u.alive) u.hitFlashTimer else 0f
                 )
                 val hLoop = u.alive && horseClip != "hit"
-                val hRate = if (u.alive && isMoving && hLoop) (0.70f + moveWeight * 0.58f).coerceIn(0.60f, 1.38f) else 1f
+                val hRate = if (u.alive && isMoving && hLoop) (0.72f + moveWeight * 0.34f).coerceIn(0.62f, 1.12f) else 1f
                 val hAnim = updateAnimState(horseAnimStates, u.id, horseClip, hLoop, hRate, timeSec)
                 val hEvalTime = when {
                     !u.alive -> deathElapsed
@@ -2019,59 +2020,6 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
                 hCmd.hitFlash = hitFlash; hCmd.rimGlow = if (u.isHero && u.alive) 0.16f else 0f
                 hCmd.mudGrime = mudGrime; hCmd.bloodStain = bloodStain * 0.55f
                 hCmd.castShadow = u.alive
-            }
-
-            if (mountedActive && moveWeight > 0.48f) {
-                val dxF = u.x - focusX
-                val dzF = u.y - focusZ
-                val dustRangeSq = if (followHero) 260f * 260f else 600f * 600f
-                if (dxF * dxF + dzF * dzF < dustRangeSq) {
-                    val curBiome = snapshot?.battle?.biome
-                    val dustR = if (curBiome == BattleBiome.SNOW_TUNDRA) 0.92f else if (curBiome == BattleBiome.DESERT) 0.84f else 0.68f
-                    val dustG = if (curBiome == BattleBiome.SNOW_TUNDRA) 0.95f else if (curBiome == BattleBiome.DESERT) 0.74f else 0.60f
-                    val dustB = if (curBiome == BattleBiome.SNOW_TUNDRA) 1.00f else if (curBiome == BattleBiome.DESERT) 0.54f else 0.46f
-                    WorldMath.localToWorldOut(u.x, gy, u.y, modelYaw, 0f, 0f, scale, -0.82f, 0.24f, 0f, tmpA)
-                    val puffCycle = (timeSec * 3.8f + unitSeed) % 1.0f
-                    smokeBatch.add(
-                        tmpA[0], tmpA[1] + puffCycle * 3.6f, tmpA[2],
-                        yawRad = modelYaw + puffCycle * 1.6f,
-                        sx = 4.6f + puffCycle * 4.4f, sy = 3.4f + puffCycle * 3.0f, sz = 4.6f + puffCycle * 4.4f,
-                        tintR = dustR, tintG = dustG, tintB = dustB, tintBlend = 1f,
-                        rimGlow = 0.08f,
-                        windPhase = unitSeed,
-                        alphaFlag = 0.46f + puffCycle * 0.50f
-                    )
-                    // Secondary lower trailing dust cloud for thunderous cavalry charges
-                    val trailCycle = (timeSec * 3.2f + unitSeed + 0.5f) % 1.0f
-                    smokeBatch.add(
-                        tmpA[0] - cos(modelYaw) * 2.8f, tmpA[1] + trailCycle * 2.2f, tmpA[2] + sin(modelYaw) * 2.8f,
-                        yawRad = modelYaw - trailCycle * 1.2f,
-                        sx = 3.6f + trailCycle * 3.8f, sy = 2.6f + trailCycle * 2.4f, sz = 3.6f + trailCycle * 3.8f,
-                        tintR = dustR, tintG = dustG, tintB = dustB, tintBlend = 1f,
-                        windPhase = unitSeed + 0.7f,
-                        alphaFlag = 0.54f + trailCycle * 0.44f
-                    )
-                }
-            }
-        } else if (u.alive && moveWeight > 0.72f) {
-            // Subtle marching boot dust / snow spray behind sprinting infantry
-            val dxF = u.x - focusX
-            val dzF = u.y - focusZ
-            val dustRangeSq = if (followHero) 180f * 180f else 360f * 360f
-            if (dxF * dxF + dzF * dzF < dustRangeSq && ((u.id.hashCode() and 1) == 0)) {
-                val curBiome = snapshot?.battle?.biome
-                val dustR = if (curBiome == BattleBiome.SNOW_TUNDRA) 0.90f else 0.66f
-                val dustG = if (curBiome == BattleBiome.SNOW_TUNDRA) 0.94f else 0.58f
-                val dustB = if (curBiome == BattleBiome.SNOW_TUNDRA) 0.98f else 0.46f
-                val puffCycle = (timeSec * 3.0f + unitSeed) % 1.0f
-                smokeBatch.add(
-                    u.x, gy + 0.6f + puffCycle * 1.8f, u.y,
-                    yawRad = modelYaw + puffCycle,
-                    sx = 2.4f + puffCycle * 2.0f, sy = 1.8f + puffCycle * 1.5f, sz = 2.4f + puffCycle * 2.0f,
-                    tintR = dustR, tintG = dustG, tintB = dustB, tintBlend = 1f,
-                    windPhase = unitSeed,
-                    alphaFlag = 0.64f + puffCycle * 0.36f
-                )
             }
         }
 

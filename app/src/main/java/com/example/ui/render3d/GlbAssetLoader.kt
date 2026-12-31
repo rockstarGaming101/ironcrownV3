@@ -852,12 +852,11 @@ object GlbAssetLoader {
                     }
                 } else {
                     when (clipName) {
-                        "walk" -> dy = sin(u * twoPi * 2f) * 0.022f
-                        "trot" -> dy = sin(u * twoPi * 2f) * 0.048f
-                        "canter" -> dy = sin(u * twoPi) * 0.068f
+                        "walk" -> dy = 0f
+                        "trot" -> dy = sin(u * twoPi * 2f) * 0.008f
+                        "canter" -> dy = sin(u * twoPi) * 0.012f
                         "gallop" -> {
-                            dy = sin(u * twoPi) * 0.095f
-                            dx = cos(u * twoPi) * 0.045f
+                            dy = sin(u * twoPi) * 0.015f
                         }
                         "hit" -> {
                             val flinch = sin(u * piF)
