@@ -21,10 +21,7 @@ import com.example.engine.QuestAndStoryEngine
 import com.example.engine.SmithingEngine
 import com.example.engine.WorkshopAndCaravanEngine
 import com.example.model.*
-import com.example.ui.render3d.CampaignMap3DRenderer
-import com.example.ui.render3d.MedievalModelLibrary
-import com.example.ui.render3d.PbrMaterialBank
-import com.example.ui.render3d.SkinnedModelBank
+import com.example.ui.render2d.Hd2DTextureBank
 import com.example.ui.render3d.WorldMath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -128,11 +125,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 CalradiaNavGraph.isWalkableLand(1600f, 1000f)
                 WorldMath.prewarmCampaignTerrain()
                 Thread.yield()
-                try { CampaignMap3DRenderer.prewarm() } catch (_: Throwable) {}
-                Thread.yield()
-                try { PbrMaterialBank.prewarm(application) } catch (_: Throwable) {}
-                Thread.yield()
-                try { MedievalModelLibrary.prewarm(application) } catch (_: Throwable) {}
+                try { Hd2DTextureBank.prewarm(application) } catch (_: Throwable) {}
             } catch (_: Throwable) {
             }
         }

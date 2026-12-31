@@ -37,7 +37,7 @@ object WorldMath {
 
     private val battleHeightGrids = ConcurrentHashMap<BattleGridKey, BattleHeightGrid>(16)
 
-    private val forestZones = listOf(
+    val forestZones = listOf(
         595f to 530f, 650f to 620f, 745f to 560f, 930f to 545f,
         995f to 630f, 1095f to 575f, 1280f to 670f, 1140f to 895f,
         1005f to 810f, 1330f to 495f, 1620f to 360f, 1900f to 325f,
@@ -94,7 +94,7 @@ object WorldMath {
         campaignBedLut
     }
 
-    private val mountainRidges = listOf(
+    val mountainRidges = listOf(
         // Northern Sturgia-Battania alpine spine
         Triple(860f, 415f, 96f),
         Triple(1050f, 370f, 114f),
@@ -124,7 +124,7 @@ object WorldMath {
         Triple(2820f, 1795f, 90f)
     )
 
-    private val riverPolylines: List<List<Pair<Float, Float>>> = listOf(
+    val riverPolylines: List<List<Pair<Float, Float>>> = listOf(
         // Ocs / Pravend River (flows through br_pravend_river 785,775 -> 855,805)
         listOf(930f to 620f, 855f to 705f, 820f to 790f, 780f to 925f, 695f to 1090f, 555f to 1290f, 395f to 1475f),
         // Omor River (flows through br_omor_river 1435,340 -> 1515,370)

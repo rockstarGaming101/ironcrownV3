@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -120,6 +122,7 @@ fun TacticalStrategyMap2D(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .clipToBounds()
             .background(
                 Brush.radialGradient(
                     colors = listOf(Color(0xFF2E261E), Color(0xFF1A1510))
@@ -130,6 +133,7 @@ fun TacticalStrategyMap2D(
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
+                .clipToBounds()
                 .onSizeChanged { viewSize = it }
                 .pointerInput(Unit) {
                     awaitEachGesture {
@@ -613,101 +617,106 @@ fun TacticalStrategyMap2D(
             )
         }
 
-        // Top-Left Strategy Mode Hint Pill
-        Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = ObsidianNight.copy(alpha = 0.84f),
-            border = BorderStroke(1.dp, BurnishedGold.copy(alpha = 0.8f)),
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                .padding(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(Icons.Default.Explore, contentDescription = null, tint = BurnishedGold, modifier = Modifier.size(16.dp))
-                Text(
-                    "2D STRATEGY MAP • Tap banner to select • Tap or drag to reposition",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = PaleGold,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-
-        // Top-Right Map Layer Toggle Pills (accessible >= 48.dp touch target)
+        // Non-overlapping Top Bar inside Strategy Map: Hint Pill (left) + Layer Toggles (right)
         Row(
             modifier = Modifier
-                .align(Alignment.TopEnd)
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                 .padding(horizontal = 10.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = if (showContours) BurnishedGold else ObsidianNight.copy(alpha = 0.82f),
-                border = BorderStroke(1.dp, BurnishedGold),
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable {
-                        SoundManager.playUiClick()
-                        showContours = !showContours
-                    }
-                    .testTag("map2d_toggle_contours")
+                shape = RoundedCornerShape(10.dp),
+                color = ObsidianNight.copy(alpha = 0.84f),
+                border = BorderStroke(1.dp, BurnishedGold.copy(alpha = 0.8f)),
+                modifier = Modifier.weight(1f, fill = false)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(
-                        Icons.Default.Layers,
-                        contentDescription = "Toggle Elevation Contours",
-                        tint = if (showContours) ObsidianNight else PaleGold,
-                        modifier = Modifier.size(14.dp)
-                    )
+                    Icon(Icons.Default.Explore, contentDescription = null, tint = BurnishedGold, modifier = Modifier.size(16.dp))
                     Text(
-                        "Hills",
+                        "2D STRATEGY MAP • Tap banner to select • Tap or drag to reposition",
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (showContours) ObsidianNight else PaleGold,
-                        fontWeight = FontWeight.Bold
+                        color = PaleGold,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = if (showRanges) BurnishedGold else ObsidianNight.copy(alpha = 0.82f),
-                border = BorderStroke(1.dp, BurnishedGold),
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable {
-                        SoundManager.playUiClick()
-                        showRanges = !showRanges
-                    }
-                    .testTag("map2d_toggle_ranges")
+            Spacer(Modifier.width(8.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = if (showContours) BurnishedGold else ObsidianNight.copy(alpha = 0.82f),
+                    border = BorderStroke(1.dp, BurnishedGold),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable {
+                            SoundManager.playUiClick()
+                            showContours = !showContours
+                        }
+                        .testTag("map2d_toggle_contours")
                 ) {
-                    Icon(
-                        Icons.Default.TrackChanges,
-                        contentDescription = "Toggle Archer Range Rings",
-                        tint = if (showRanges) ObsidianNight else PaleGold,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        "Ranges",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (showRanges) ObsidianNight else PaleGold,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Layers,
+                            contentDescription = "Toggle Elevation Contours",
+                            tint = if (showContours) ObsidianNight else PaleGold,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            "Hills",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (showContours) ObsidianNight else PaleGold,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = if (showRanges) BurnishedGold else ObsidianNight.copy(alpha = 0.82f),
+                    border = BorderStroke(1.dp, BurnishedGold),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable {
+                            SoundManager.playUiClick()
+                            showRanges = !showRanges
+                        }
+                        .testTag("map2d_toggle_ranges")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.TrackChanges,
+                            contentDescription = "Toggle Archer Range Rings",
+                            tint = if (showRanges) ObsidianNight else PaleGold,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            "Ranges",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (showRanges) ObsidianNight else PaleGold,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }

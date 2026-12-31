@@ -136,7 +136,7 @@ fun IroncrownApp(viewModel: GameViewModel = viewModel()) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val activity = androidx.compose.ui.platform.LocalContext.current as? ComponentActivity
+    val activity = androidx.activity.compose.LocalActivity.current
     val keepScreenAwake = (uiState.screen == AppScreen.BATTLE && uiState.activeBattle?.isPaused == false) ||
         (uiState.screen == AppScreen.CAMPAIGN_MAP && uiState.campaign?.isPaused == false)
     DisposableEffect(activity, keepScreenAwake) {

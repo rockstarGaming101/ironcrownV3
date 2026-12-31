@@ -60,9 +60,7 @@ import com.example.model.*
 import com.example.ui.components.HeraldicBannerIcon
 import com.example.ui.components.ResourcePill
 import com.example.ui.components.WarPanelCard
-import com.example.ui.render3d.CalradiaGLSurfaceView
-import com.example.ui.render3d.CampaignRenderSnapshot
-import com.example.ui.render3d.WorldMath
+import com.example.ui.render2d.Hd2DCampaignMapView
 import com.example.ui.theme.*
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -113,10 +111,8 @@ fun CampaignMapScreen(
     onEstablishClan: () -> Unit = {},
     onExitToTitle: () -> Unit
 ) {
-    var canvasSize by remember { mutableStateOf(IntSize(2400, 1080)) }
-    var zoom by remember { mutableFloatStateOf(1.85f) }
+    var zoom by remember { mutableFloatStateOf(2.55f) }
     var camTarget by remember { mutableStateOf(Offset(campaign.playerX, campaign.playerY)) }
-    var camYawRad by remember { mutableFloatStateOf(0f) }
     var initializedCenter by remember { mutableStateOf(false) }
     var joystickActive by remember { mutableStateOf(false) }
     var showTerritoryOverlay by remember { mutableStateOf(true) }
@@ -125,15 +121,7 @@ fun CampaignMapScreen(
     var parleyPartyName by remember { mutableStateOf<String?>(null) }
 
     val latestCampaign by rememberUpdatedState(campaign)
-    val effectiveTarget = if (joystickActive) Offset(campaign.playerX, campaign.playerY) else camTarget
-    val latestTarget by rememberUpdatedState(effectiveTarget)
-    val latestZoom by rememberUpdatedState(zoom)
-    val latestYaw by rememberUpdatedState(camYawRad)
-    val latestOnSelectParty by rememberUpdatedState(onSelectParty)
-    val latestOnSelectSettlement by rememberUpdatedState(onSelectSettlement)
-    val latestOnMarchToPoint by rememberUpdatedState(onMarchToPoint)
 
-    val labelCache = remember { MapOverlayCache() }
     val partyTotalHealthy = remember(campaign.playerTroops) {
         CampaignEngine.totalHealthySize(campaign.playerTroops)
     }
@@ -160,406 +148,35 @@ fun CampaignMapScreen(
 
     LaunchedEffect(pendingFocusCoords) {
         if (pendingFocusCoords != null) {
-            zoom = zoom.coerceAtLeast(1.95f)
+            zoom = zoom.coerceAtLeast(2.65f)
             camTarget = Offset(pendingFocusCoords.first, pendingFocusCoords.second)
             onClearFocusCoords()
         }
     }
 
-    val textMeasurer = rememberTextMeasurer()
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var glSurfaceRef by remember { mutableStateOf<CalradiaGLSurfaceView?>(null) }
-    var mapGlReady by remember { mutableStateOf(false) }
-
-    DisposableEffect(lifecycleOwner, glSurfaceRef) {
-        val view = glSurfaceRef
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> view?.onResume()
-                Lifecycle.Event.ON_PAUSE -> view?.onPause()
-                else -> {}
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
-    }
-
-    val scratchView = remember { FloatArray(16) }
-    val scratchProj = remember { FloatArray(16) }
-    val scratchVp = remember { FloatArray(16) }
-    val scratchInvVp = remember { FloatArray(16) }
-    val scratchCam = remember { FloatArray(3) }
-    val projIn = remember { FloatArray(4) }
-    val projOut = remember { FloatArray(4) }
-    val projScreen = remember { FloatArray(2) }
+    val effectiveTarget = if (joystickActive) Offset(campaign.playerX, campaign.playerY) else camTarget
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF142A3A))
     ) {
-        // Realistic 3D Interactive Calradia World Map (GLES 3.0)
-        AndroidView(
-            factory = { ctx ->
-                CalradiaGLSurfaceView(ctx).also { view ->
-                    view.renderer.onFirstFrameRendered = {
-                        view.post { mapGlReady = true }
-                    }
-                    glSurfaceRef = view
-                }
+        // Pure 2D HD Interactive Calradia World Map
+        Hd2DCampaignMapView(
+            campaign = campaign,
+            camTarget = effectiveTarget,
+            zoom = zoom,
+            showTerritoryOverlay = showTerritoryOverlay,
+            playerHeadingRad = lastPlayerHeading,
+            onUpdateCamera = { nextTarget, nextZoom ->
+                camTarget = nextTarget
+                zoom = nextZoom
             },
-            update = { glView ->
-                glView.renderer.snapshot = CampaignRenderSnapshot(
-                    campaign = campaign,
-                    cameraTargetX = effectiveTarget.x,
-                    cameraTargetZ = effectiveTarget.y,
-                    zoom = zoom,
-                    yawRad = camYawRad,
-                    showTerritoryOverlay = showTerritoryOverlay,
-                    playerHeadingRad = lastPlayerHeading
-                )
-                glView.updatePowerState(campaign.isPaused, effectiveTarget.x, effectiveTarget.y, zoom, camYawRad)
-            },
-            onRelease = { glView ->
-                glView.renderer.onFirstFrameRendered = null
-                glView.shutdown()
-            },
+            onSelectParty = onSelectParty,
+            onSelectSettlement = onSelectSettlement,
+            onMarchToPoint = onMarchToPoint,
             modifier = Modifier.fillMaxSize()
         )
-        if (!mapGlReady) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0xFF142A3A))
-            )
-        }
-
-        // Transparent Vector Labels & 3D Raycast Touch Overlay
-        Canvas(
-            modifier = Modifier
-                .fillMaxSize()
-                .onSizeChanged { canvasSize = it }
-                .pointerInput(Unit) {
-                    val touchSlop = viewConfiguration.touchSlop.coerceAtLeast(14f)
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        val downPos = down.position
-                        var totalPan = Offset.Zero
-                        var wasMultiTouch = false
-                        var movedPastSlop = false
-
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val pressedCount = event.changes.count { it.pressed }
-                            if (pressedCount == 0) break
-                            if (pressedCount > 1) {
-                                wasMultiTouch = true
-                                val gestureZoom = event.calculateZoom()
-                                val pan = event.calculatePan()
-                                val oldZoom = zoom
-                                val newZoom = (oldZoom * gestureZoom).coerceIn(0.28f, 3.6f)
-                                zoom = newZoom
-                                val panScale = (1.15f / newZoom).coerceIn(0.20f, 5.0f)
-                                val sx = -pan.x * panScale
-                                val sz = -pan.y * panScale
-                                val rx = sx * cos(camYawRad) + sz * sin(camYawRad)
-                                val rz = -sx * sin(camYawRad) + sz * cos(camYawRad)
-                                camTarget = Offset(
-                                    (camTarget.x + rx).coerceIn(80f, WorldCatalog.MAP_WIDTH - 80f),
-                                    (camTarget.y + rz).coerceIn(80f, WorldCatalog.MAP_HEIGHT - 80f)
-                                )
-                                event.changes.forEach { it.consume() }
-                            } else {
-                                val change = event.changes.first()
-                                val delta = change.positionChange()
-                                totalPan += delta
-                                if (totalPan.getDistance() > touchSlop) {
-                                    movedPastSlop = true
-                                }
-                                if (movedPastSlop && !wasMultiTouch) {
-                                    val panScale = (1.15f / zoom).coerceIn(0.20f, 5.0f)
-                                    val sx = -delta.x * panScale
-                                    val sz = -delta.y * panScale
-                                    val rx = sx * cos(camYawRad) + sz * sin(camYawRad)
-                                    val rz = -sx * sin(camYawRad) + sz * cos(camYawRad)
-                                    camTarget = Offset(
-                                        (camTarget.x + rx).coerceIn(80f, WorldCatalog.MAP_WIDTH - 80f),
-                                        (camTarget.y + rz).coerceIn(80f, WorldCatalog.MAP_HEIGHT - 80f)
-                                    )
-                                    change.consume()
-                                }
-                            }
-                        }
-
-                        if (!wasMultiTouch && !movedPastSlop) {
-                            val curCamp = latestCampaign
-                            val w = canvasSize.width.toFloat().coerceAtLeast(1f)
-                            val h = canvasSize.height.toFloat().coerceAtLeast(1f)
-                            WorldMath.buildCampaignCameraMatrices(
-                                targetX = latestTarget.x,
-                                targetZ = latestTarget.y,
-                                zoom = latestZoom,
-                                yawRad = latestYaw,
-                                viewW = w,
-                                viewH = h,
-                                outView = scratchView,
-                                outProj = scratchProj,
-                                outViewProj = scratchVp,
-                                outCamPos = scratchCam
-                            )
-
-                            // 1. Check screen-projected taps on 3D World Parties
-                            var tappedParty: WorldParty? = null
-                            var bestPartyDist = 56f
-                            for (p in curCamp.worldParties) {
-                                if (p.defeatedUntilDay > curCamp.day || p.totalHealthy <= 0) continue
-                                val py = WorldMath.campaignTerrainHeight(p.x, p.y) + 8f
-                                if (WorldMath.projectWorldToScreenOut(p.x, py, p.y, scratchVp, w, h, projIn, projOut, projScreen)) {
-                                    val d = hypot(projScreen[0] - downPos.x, projScreen[1] - downPos.y)
-                                    if (d < bestPartyDist) {
-                                        bestPartyDist = d
-                                        tappedParty = p
-                                    }
-                                }
-                            }
-                            if (tappedParty != null) {
-                                latestOnSelectParty(tappedParty.id)
-                                return@awaitEachGesture
-                            }
-
-                            // 2. Check screen-projected taps on 3D Settlements
-                            var tappedSettlement: Settlement? = null
-                            var bestSettDist = Float.MAX_VALUE
-                            for (s in curCamp.settlements) {
-                                val sy = WorldMath.cachedSettlementTerrainHeight(s.id, s.x, s.y) + if (s.type == SettlementType.TOWN) 26f else 18f
-                                if (WorldMath.projectWorldToScreenOut(s.x, sy, s.y, scratchVp, w, h, projIn, projOut, projScreen)) {
-                                    val rad = if (s.type == SettlementType.TOWN) 74f else 54f
-                                    val d = hypot(projScreen[0] - downPos.x, projScreen[1] - downPos.y)
-                                    if (d < rad && d < bestSettDist) {
-                                        bestSettDist = d
-                                        tappedSettlement = s
-                                    }
-                                }
-                            }
-                            if (tappedSettlement != null) {
-                                latestOnSelectSettlement(tappedSettlement.id)
-                                return@awaitEachGesture
-                            }
-
-                            // 3. Raycast onto 3D ground plane to march!
-                            val hit = WorldMath.raycastScreenToGround(
-                                downPos.x, downPos.y, w, h, scratchVp, planeY = 4.2f, scratchInvVp = scratchInvVp
-                            )
-                            if (hit != null) {
-                                latestOnMarchToPoint(
-                                    hit.first.coerceIn(40f, WorldCatalog.MAP_WIDTH - 40f),
-                                    hit.second.coerceIn(40f, WorldCatalog.MAP_HEIGHT - 40f)
-                                )
-                            }
-                        }
-                    }
-                }
-        ) {
-            labelCache.syncZoom(zoom)
-            WorldMath.buildCampaignCameraMatrices(
-                targetX = effectiveTarget.x,
-                targetZ = effectiveTarget.y,
-                zoom = zoom,
-                yawRad = camYawRad,
-                viewW = size.width,
-                viewH = size.height,
-                outView = scratchView,
-                outProj = scratchProj,
-                outViewProj = scratchVp,
-                outCamPos = scratchCam
-            )
-            val labelScale = (zoom.pow(0.28f)).coerceIn(0.68f, 1.25f)
-
-            // Realm Titles at Strategic Overview
-            if (zoom < 0.72f) {
-                for ((title, rx, rz) in CALRADIA_REALM_TITLES) {
-                    val ry = WorldMath.campaignTerrainHeight(rx, rz) + 28f
-                    if (!WorldMath.projectWorldToScreenOut(rx, ry, rz, scratchVp, size.width, size.height, projIn, projOut, projScreen)) {
-                        continue
-                    }
-                    val measured = labelCache.getRealmLayout(title, textMeasurer)
-                    drawText(measured, topLeft = Offset(projScreen[0] - measured.size.width / 2f, projScreen[1]))
-                }
-            }
-
-            // Projected Settlement Labels
-            for (s in campaign.settlements) {
-                val showLabel = when (s.type) {
-                    SettlementType.TOWN -> zoom >= 0.42f
-                    SettlementType.CASTLE -> zoom >= 0.85f
-                    SettlementType.VILLAGE -> zoom >= 1.50f
-                }
-                if (!showLabel) continue
-                val sy = WorldMath.cachedSettlementTerrainHeight(s.id, s.x, s.y) + when (s.type) {
-                    SettlementType.TOWN -> 56f
-                    SettlementType.CASTLE -> 42f
-                    SettlementType.VILLAGE -> 22f
-                }
-                if (!WorldMath.projectWorldToScreenOut(s.x, sy, s.y, scratchVp, size.width, size.height, projIn, projOut, projScreen)) {
-                    continue
-                }
-                val measured = labelCache.getSettlementLayout(s, labelScale, textMeasurer)
-                val tx = projScreen[0] - measured.size.width / 2f
-                val ty = projScreen[1] - measured.size.height - 4f
-                drawRoundRect(
-                    color = ObsidianNight.copy(alpha = 0.78f),
-                    topLeft = Offset(tx - 5f, ty - 2f),
-                    size = Size(measured.size.width + 10f, measured.size.height + 4f),
-                    cornerRadius = CornerRadius(5f, 5f)
-                )
-                drawText(measured, topLeft = Offset(tx, ty))
-            }
-
-            // Projected World Party Badges
-            for (p in campaign.worldParties) {
-                if (p.defeatedUntilDay > campaign.day || p.totalHealthy <= 0) continue
-                val showLabel = (p.clashAnimTicks > 0 && zoom >= 0.52f) || zoom >= 0.75f
-                if (!showLabel) continue
-                val py = WorldMath.campaignTerrainHeight(p.x, p.y) + 27f
-                if (!WorldMath.projectWorldToScreenOut(p.x, py, p.y, scratchVp, size.width, size.height, projIn, projOut, projScreen)) {
-                    continue
-                }
-                val badgeText = when {
-                    p.clashAnimTicks > 0 -> "CLASH! ${p.totalHealthy}"
-                    zoom >= 1.35f && p.isPlayerCaravan -> "My Caravan (${p.totalHealthy})"
-                    zoom >= 1.35f -> "${p.name} (${p.totalHealthy})"
-                    p.type == WorldPartyType.COMMANDER -> "Cmd ${p.totalHealthy}"
-                    p.isPlayerCaravan -> "Caravan ${p.totalHealthy}"
-                    else -> "${p.totalHealthy}"
-                }
-                val badgeColor = when {
-                    p.clashAnimTicks > 0 -> AmberTorch
-                    p.isPlayerCaravan -> ForestEmerald
-                    else -> WarmParchment
-                }
-                val badge = labelCache.getPartyBadgeLayoutByPartyId(p.id, badgeText, badgeColor, labelScale, textMeasurer)
-                val bx = projScreen[0] - badge.size.width / 2f
-                val by = projScreen[1] - badge.size.height
-                drawRoundRect(
-                    color = ObsidianNight.copy(alpha = 0.76f),
-                    topLeft = Offset(bx - 4f, by - 1f),
-                    size = Size(badge.size.width + 8f, badge.size.height + 2f),
-                    cornerRadius = CornerRadius(4f, 4f)
-                )
-                drawText(badge, topLeft = Offset(bx, by))
-            }
-
-            // Projected Overland Diplomatic Envoys & Strategic Command Beacons
-            for (envoy in campaign.activeEnvoys) {
-                val ey = WorldMath.campaignTerrainHeight(envoy.x, envoy.y) + 18f
-                val ty = WorldMath.campaignTerrainHeight(envoy.targetX, envoy.targetY) + 18f
-                if (!WorldMath.projectWorldToScreenOut(envoy.x, ey, envoy.y, scratchVp, size.width, size.height, projIn, projOut, projScreen)) {
-                    continue
-                }
-                val spx = projScreen[0]
-                val spy = projScreen[1]
-                if (WorldMath.projectWorldToScreenOut(envoy.targetX, ty, envoy.targetY, scratchVp, size.width, size.height, projIn, projOut, projScreen)) {
-                    drawLine(
-                        color = BurnishedGold.copy(alpha = 0.72f),
-                        start = Offset(spx, spy),
-                        end = Offset(projScreen[0], projScreen[1]),
-                        strokeWidth = 3f,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
-                    )
-                }
-                drawCircle(
-                    color = BurnishedGold,
-                    radius = 7f,
-                    center = Offset(spx, spy)
-                )
-                drawCircle(
-                    color = ObsidianNight,
-                    radius = 7f,
-                    center = Offset(spx, spy),
-                    style = Stroke(width = 2f)
-                )
-                val envoyBadge = labelCache.getPartyBadgeLayoutByPartyId(
-                    envoy.id,
-                    "Envoy → ${envoy.targetRulerName}",
-                    BurnishedGold,
-                    labelScale,
-                    textMeasurer
-                )
-                val ex = spx - envoyBadge.size.width / 2f
-                val eyScreen = spy - envoyBadge.size.height - 10f
-                drawRoundRect(
-                    color = ObsidianNight.copy(alpha = 0.85f),
-                    topLeft = Offset(ex - 4f, eyScreen - 2f),
-                    size = Size(envoyBadge.size.width + 8f, envoyBadge.size.height + 4f),
-                    cornerRadius = CornerRadius(4f, 4f)
-                )
-                drawText(envoyBadge, topLeft = Offset(ex, eyScreen))
-            }
-
-            val myFacForOrder = campaign.clan.allegianceFactionId?.let { fid -> campaign.factions.firstOrNull { it.id == fid } }
-            if (myFacForOrder != null && myFacForOrder.strategicOrder != StrategicOrderType.NONE) {
-                val ox = myFacForOrder.strategicTargetX
-                val oz = myFacForOrder.strategicTargetY
-                if (ox != null && oz != null) {
-                    val oy = WorldMath.campaignTerrainHeight(ox, oz) + 28f
-                    if (WorldMath.projectWorldToScreenOut(ox, oy, oz, scratchVp, size.width, size.height, projIn, projOut, projScreen)) {
-                        val opx = projScreen[0]
-                        val opy = projScreen[1]
-                        val orderColor = when (myFacForOrder.strategicOrder) {
-                            StrategicOrderType.ATTACK_SETTLEMENT -> CrimsonBanner
-                            StrategicOrderType.DEFEND_SETTLEMENT -> RoyalBlue
-                            else -> BurnishedGold
-                        }
-                        drawCircle(
-                            color = orderColor.copy(alpha = 0.25f),
-                            radius = 22f,
-                            center = Offset(opx, opy)
-                        )
-                        drawCircle(
-                            color = orderColor,
-                            radius = 22f,
-                            center = Offset(opx, opy),
-                            style = Stroke(width = 3f)
-                        )
-                        val orderBadge = labelCache.getPartyBadgeLayoutByPartyId(
-                            myFacForOrder.id,
-                            myFacForOrder.strategicOrder.label,
-                            orderColor,
-                            labelScale,
-                            textMeasurer
-                        )
-                        val obx = opx - orderBadge.size.width / 2f
-                        val oby = opy - orderBadge.size.height - 26f
-                        drawRoundRect(
-                            color = ObsidianNight.copy(alpha = 0.84f),
-                            topLeft = Offset(obx - 4f, oby - 2f),
-                            size = Size(orderBadge.size.width + 8f, orderBadge.size.height + 4f),
-                            cornerRadius = CornerRadius(4f, 4f)
-                        )
-                        drawText(orderBadge, topLeft = Offset(obx, oby))
-                    }
-                }
-            }
-
-            // Projected Player Warband Badge
-            if (zoom >= 0.65f) {
-                val py = WorldMath.campaignTerrainHeight(campaign.playerX, campaign.playerY) + 28f
-                if (WorldMath.projectWorldToScreenOut(campaign.playerX, py, campaign.playerY, scratchVp, size.width, size.height, projIn, projOut, projScreen)) {
-                    val badge = labelCache.getPlayerBadgeLayout(campaign.hero.name, partyTotalHealthy, labelScale, textMeasurer)
-                    val bx = projScreen[0] - badge.size.width / 2f
-                    val by = projScreen[1] - badge.size.height
-                    drawRoundRect(
-                        color = ObsidianNight.copy(alpha = 0.82f),
-                        topLeft = Offset(bx - 5f, by - 2f),
-                        size = Size(badge.size.width + 10f, badge.size.height + 4f),
-                        cornerRadius = CornerRadius(5f, 5f)
-                    )
-                    drawText(badge, topLeft = Offset(bx, by))
-                }
-            }
-        }
 
         // Slim Landscape Top HUD Bar (combines resources + party stats + tools on wide screens)
         Column(
@@ -875,7 +492,7 @@ fun CampaignMapScreen(
             }
         }
 
-        // Map 3D Zoom, Orbit & Recenter Controls (Top-End below HUD strip so proximity actions never collide)
+        // Map 2D Zoom & Recenter Controls (Top-End below HUD strip so proximity actions never collide)
         Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -887,7 +504,7 @@ fun CampaignMapScreen(
             IconButton(
                 onClick = {
                     SoundManager.playUiClick()
-                    zoom = (zoom / 1.32f).coerceIn(0.28f, 3.6f)
+                    zoom = (zoom / 1.28f).coerceIn(1.0f, 4.6f)
                 },
                 modifier = Modifier.testTag("map_zoom_out_button")
             ) {
@@ -905,8 +522,7 @@ fun CampaignMapScreen(
             Surface(
                 onClick = {
                     SoundManager.playUiClick()
-                    zoom = 1.45f
-                    camYawRad = 0f
+                    zoom = 2.55f
                 },
                 shape = RoundedCornerShape(10.dp),
                 color = ObsidianNight.copy(alpha = 0.82f),
@@ -924,7 +540,7 @@ fun CampaignMapScreen(
             IconButton(
                 onClick = {
                     SoundManager.playUiClick()
-                    zoom = (zoom * 1.32f).coerceIn(0.28f, 3.6f)
+                    zoom = (zoom * 1.28f).coerceIn(1.0f, 4.6f)
                 },
                 modifier = Modifier.testTag("map_zoom_in_button")
             ) {
@@ -937,24 +553,6 @@ fun CampaignMapScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(Icons.Default.Add, contentDescription = "Zoom In", tint = PaleGold, modifier = Modifier.size(18.dp))
-                }
-            }
-            IconButton(
-                onClick = {
-                    SoundManager.playUiClick()
-                    camYawRad += 0.55f
-                },
-                modifier = Modifier.testTag("map_rotate_3d_button")
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(SmokedBronze)
-                        .border(1.dp, IronBorder, RoundedCornerShape(10.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Orbit 3D Camera", tint = FrostCyan, modifier = Modifier.size(18.dp))
                 }
             }
             IconButton(
@@ -984,9 +582,7 @@ fun CampaignMapScreen(
                     camTarget = Offset(latestCampaign.playerX, latestCampaign.playerY)
                 }
                 joystickActive = activeNow
-                val worldDx = dx * cos(camYawRad) + dy * sin(camYawRad)
-                val worldDy = -dx * sin(camYawRad) + dy * cos(camYawRad)
-                onJoystickMove(worldDx, worldDy)
+                onJoystickMove(dx, dy)
             },
             modifier = Modifier
                 .align(Alignment.BottomStart)
@@ -1439,7 +1035,7 @@ fun CampaignMapScreen(
                             )
                         }
                         Text(
-                            "Lead your warband personally on the 3D tactical field, or send your troops in with auto-resolve.",
+                            "Lead your warband personally on the battlefield, or send your troops in with auto-resolve.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = WarmParchment
                         )
@@ -1451,7 +1047,7 @@ fun CampaignMapScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = CrimsonBanner, contentColor = WarmParchment),
                         modifier = Modifier.testTag("lead_battle_button")
                     ) {
-                        Text("Lead 3d battle")
+                        Text("Lead battle")
                     }
                 },
                 dismissButton = {

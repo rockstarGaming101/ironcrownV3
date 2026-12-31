@@ -22,6 +22,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -30,6 +31,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -47,9 +49,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.audio.SoundManager
 import com.example.model.*
 import com.example.ui.components.TacticalStrategyMap2D
-import com.example.ui.render3d.BattleGLSurfaceView
-import com.example.ui.render3d.BattleRenderSnapshot
-import com.example.ui.render3d.WorldMath
+import com.example.ui.render2d.Hd2DBattleView
 import com.example.ui.theme.*
 import kotlin.math.*
 import kotlin.random.Random
@@ -109,17 +109,12 @@ fun BattleScreen(
     }
 
     var canvasSize by remember { mutableStateOf(IntSize(2400, 1080)) }
-    var userZoom by remember(battle.battleType, battle.arenaWidth) { mutableFloatStateOf(1.0f) }
-    val latestUserZoom by rememberUpdatedState(userZoom)
+    var userZoom by remember(battle.battleType, battle.arenaWidth) { mutableFloatStateOf(1.65f) }
     var overviewTarget by remember(battle.battleType, battle.arenaWidth, battle.arenaHeight) {
         mutableStateOf(Offset(battle.arenaWidth * 0.5f, battle.arenaHeight * 0.5f))
     }
     val hero = battle.heroUnit
     var showTacticalMap2D by remember(battle.battleType, battle.enemyName) { mutableStateOf(false) }
-    var camYawRad by remember(battle.battleType) {
-        // Classic Age of Empires II: DE 45-degree diagonal isometric orientation
-        mutableFloatStateOf((PI / 4.0).toFloat())
-    }
 
     val followHeroCamera = battle.battleType == BattleType.TOURNAMENT && hero != null
     var trackHeroInIsometric by remember(battle.battleType, battle.enemyName) { mutableStateOf(true) }
@@ -130,18 +125,13 @@ fun BattleScreen(
         overviewTarget
     }
 
-    val textMeasurer = rememberTextMeasurer()
-    val damageTextCache = remember { HashMap<String, TextLayoutResult>(32) }
-
     LaunchedEffect(battle.battleType, battle.isDeploymentPhase) {
         val curHero = hero
         if (followHeroCamera) {
             if (curHero != null) {
                 overviewTarget = Offset(curHero.x, curHero.y)
             }
-            val f = curHero?.facingAngle ?: 0f
-            camYawRad = atan2(-cos(f), -sin(f))
-            userZoom = userZoom.coerceIn(0.65f, 1.65f)
+            userZoom = userZoom.coerceIn(1.1f, 2.6f)
         } else {
             if (curHero != null) {
                 overviewTarget = Offset(curHero.x, curHero.y)
@@ -151,62 +141,13 @@ fun BattleScreen(
             if (!battle.isDeploymentPhase) {
                 trackHeroInIsometric = true
             }
-            camYawRad = (PI / 4.0).toFloat()
-            userZoom = userZoom.coerceIn(0.42f, 2.4f)
-        }
-    }
-
-    LaunchedEffect(followHeroCamera, camYawRad) {
-        if (followHeroCamera) {
-            onAimAngleChange(atan2(-cos(camYawRad), -sin(camYawRad)))
-        } else {
-            onAimAngleChange(null)
+            userZoom = userZoom.coerceIn(1.0f, 2.6f)
         }
     }
 
     DisposableEffect(Unit) {
         onDispose { onAimAngleChange(null) }
     }
-
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var glSurfaceRef by remember { mutableStateOf<BattleGLSurfaceView?>(null) }
-
-    DisposableEffect(lifecycleOwner, glSurfaceRef, showTacticalMap2D) {
-        val view = glSurfaceRef
-        if (showTacticalMap2D) {
-            view?.onPause()
-        } else {
-            view?.onResume()
-        }
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> if (!showTacticalMap2D) view?.onResume()
-                Lifecycle.Event.ON_PAUSE -> view?.onPause()
-                else -> {}
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
-    }
-
-    val scratchView = remember { FloatArray(16) }
-    val scratchProj = remember { FloatArray(16) }
-    val scratchVp = remember { FloatArray(16) }
-    val scratchInvVp = remember { FloatArray(16) }
-    val scratchCam = remember { FloatArray(3) }
-    val projIn = remember { FloatArray(4) }
-    val projOut = remember { FloatArray(4) }
-    val projScreen = remember { FloatArray(2) }
-
-    val latestBattle by rememberUpdatedState(battle)
-    val latestFollowHero by rememberUpdatedState(followHeroCamera)
-    val latestTrackingHero by rememberUpdatedState(trackingHero)
-    val latestHero by rememberUpdatedState(hero)
-    val latestOverviewTarget by rememberUpdatedState(effectiveOverviewTarget)
-    val latestCamYaw by rememberUpdatedState(camYawRad)
-    val latestOnTap by rememberUpdatedState(onTapBattlefield)
 
     Box(
         modifier = Modifier
@@ -216,9 +157,11 @@ fun BattleScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             // Compact Landscape Top Status + Pause + Battle Controls Strip
             Surface(
-                color = ForgedIron.copy(alpha = 0.88f),
+                color = ForgedIron.copy(alpha = 0.94f),
                 border = BorderStroke(1.dp, IronBorder),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .zIndex(2f)
             ) {
                 Column(
                     modifier = Modifier
@@ -325,7 +268,7 @@ fun BattleScreen(
                             }
                         }
 
-                        // Right: Pause/Resume, 3D <-> 2D Tactical Map Switch, 3D Cam, Speed, Retreat
+                        // Right: Pause/Resume, HD 2D <-> Tactical Map Switch, Speed, Retreat
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (battle.isDeploymentPhase) {
                                 Surface(
@@ -395,12 +338,12 @@ fun BattleScreen(
                                 ) {
                                     Icon(
                                         if (showTacticalMap2D) Icons.Default.ViewInAr else Icons.Default.Map,
-                                        contentDescription = if (showTacticalMap2D) "Switch to 3D Battle" else "Switch to 2D Strategy Map",
+                                        contentDescription = if (showTacticalMap2D) "Switch to Battle View" else "Switch to Tactical Map",
                                         tint = PaleGold,
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Text(
-                                        if (showTacticalMap2D) "3D View" else "2D Map",
+                                        if (showTacticalMap2D) "Battle View" else "Tactical",
                                         color = PaleGold,
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold
@@ -548,11 +491,12 @@ fun BattleScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(SmokedBronze.copy(alpha = 0.86f))
+                        .zIndex(2f)
+                        .background(SmokedBronze.copy(alpha = 0.94f))
                         .border(0.5.dp, IronBorder)
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     // Row 1: All 7 Combat & Flank Orders fit cleanly across 7 columns
                     Row(
@@ -672,310 +616,29 @@ fun BattleScreen(
                 }
             }
 
-            // Main Realistic 3D Tactical & Arena Battlefield with 3D Orbit + Raycast Orders
+            // Main Pure 2D HD Tactical & Arena Battlefield (strictly clipped so zoomed sprites/terrain never cover top HUD)
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .background(Color(0xFF1D2832))
+                    .clipToBounds()
+                    .background(Color(0xFF283424))
             ) {
-                val battleViewReady = remember { mutableStateOf(false) }
-                AndroidView(
-                    factory = { ctx ->
-                        BattleGLSurfaceView(ctx).also { view ->
-                            view.renderer.onFirstFrameRendered = {
-                                view.post { battleViewReady.value = true }
-                            }
-                            glSurfaceRef = view
+                Hd2DBattleView(
+                    battle = battle,
+                    camTarget = effectiveOverviewTarget,
+                    userZoom = userZoom,
+                    trackingHero = trackingHero,
+                    onUpdateCamera = { nextTarget, nextZoom, stopTracking ->
+                        if (stopTracking && trackHeroInIsometric) {
+                            trackHeroInIsometric = false
                         }
+                        overviewTarget = nextTarget
+                        userZoom = nextZoom
                     },
-                    update = { glView ->
-                        glView.renderer.snapshot = BattleRenderSnapshot(
-                            battle = battle,
-                            followHero = followHeroCamera,
-                            userZoom = userZoom,
-                            overviewTargetX = effectiveOverviewTarget.x,
-                            overviewTargetZ = effectiveOverviewTarget.y,
-                            camYawRad = camYawRad,
-                            followHeroTarget = trackingHero
-                        )
-                        glView.updatePowerState(
-                            pausedOrDeploy = battle.isPaused || battle.isDeploymentPhase,
-                            followHero = followHeroCamera,
-                            zoom = userZoom,
-                            targetX = effectiveOverviewTarget.x,
-                            targetZ = effectiveOverviewTarget.y,
-                            yawRad = camYawRad
-                        )
-                    },
-                    onRelease = { glView ->
-                        glView.renderer.onFirstFrameRendered = null
-                        glView.shutdown()
-                    },
+                    onTapBattlefield = onTapBattlefield,
                     modifier = Modifier.fillMaxSize()
                 )
-                if (!battleViewReady.value) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color(0xFF1D2832))
-                    )
-                }
-
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .onSizeChanged { canvasSize = it }
-                        .pointerInput(Unit) {
-                            val touchSlop = viewConfiguration.touchSlop.coerceAtLeast(14f)
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                val downPos = down.position
-                                var totalPan = Offset.Zero
-                                var wasMultiTouch = false
-                                var movedPastSlop = false
-
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    val pressedCount = event.changes.count { it.pressed }
-                                    if (pressedCount == 0) break
-                                    if (pressedCount > 1) {
-                                        wasMultiTouch = true
-                                        val zoomDelta = event.calculateZoom()
-                                        if (zoomDelta != 1f) {
-                                            val minZ = if (latestFollowHero) 0.65f else 0.42f
-                                            val maxZ = if (latestFollowHero) 1.65f else 2.4f
-                                            userZoom = (latestUserZoom * zoomDelta).coerceIn(minZ, maxZ)
-                                        }
-                                        if (!latestFollowHero) {
-                                            val pan = event.calculatePan()
-                                            if (pan != Offset.Zero) {
-                                                if (latestTrackingHero) {
-                                                    val curHero = latestHero
-                                                    if (curHero != null) {
-                                                        overviewTarget = Offset(curHero.x, curHero.y)
-                                                    }
-                                                    trackHeroInIsometric = false
-                                                }
-                                                val panScale = 1.05f / latestUserZoom.coerceIn(0.42f, 2.4f)
-                                                val sx = -pan.x * panScale
-                                                val sz = -pan.y * panScale
-                                                val yaw = latestCamYaw
-                                                val rx = sx * cos(yaw) + sz * sin(yaw)
-                                                val rz = -sx * sin(yaw) + sz * cos(yaw)
-                                                val curB = latestBattle
-                                                overviewTarget = Offset(
-                                                    (overviewTarget.x + rx).coerceIn(0f, curB.arenaWidth),
-                                                    (overviewTarget.y + rz).coerceIn(0f, curB.arenaHeight)
-                                                )
-                                            }
-                                        }
-                                        event.changes.forEach { it.consume() }
-                                    } else {
-                                        val change = event.changes.first()
-                                        val delta = change.positionChange()
-                                        totalPan += delta
-                                        if (totalPan.getDistance() > touchSlop) {
-                                            movedPastSlop = true
-                                        }
-                                        if (movedPastSlop && !wasMultiTouch) {
-                                            if (latestFollowHero) {
-                                                camYawRad -= delta.x * 0.0055f
-                                            } else {
-                                                if (latestTrackingHero) {
-                                                    val curHero = latestHero
-                                                    if (curHero != null) {
-                                                        overviewTarget = Offset(curHero.x, curHero.y)
-                                                    }
-                                                    trackHeroInIsometric = false
-                                                }
-                                                val panScale = 1.05f / latestUserZoom.coerceIn(0.38f, 2.4f)
-                                                val sx = -delta.x * panScale
-                                                val sz = -delta.y * panScale
-                                                val yaw = latestCamYaw
-                                                val rx = sx * cos(yaw) + sz * sin(yaw)
-                                                val rz = -sx * sin(yaw) + sz * cos(yaw)
-                                                val curB = latestBattle
-                                                overviewTarget = Offset(
-                                                    (overviewTarget.x + rx).coerceIn(0f, curB.arenaWidth),
-                                                    (overviewTarget.y + rz).coerceIn(0f, curB.arenaHeight)
-                                                )
-                                            }
-                                            change.consume()
-                                        }
-                                    }
-                                }
-
-                                if (!wasMultiTouch && !movedPastSlop) {
-                                    val curB = latestBattle
-                                    val w = canvasSize.width.toFloat().coerceAtLeast(1f)
-                                    val h = canvasSize.height.toFloat().coerceAtLeast(1f)
-                                    WorldMath.buildBattleCameraMatrices(
-                                        battleType = curB.battleType,
-                                        arenaW = curB.arenaWidth,
-                                        arenaH = curB.arenaHeight,
-                                        followHero = latestFollowHero,
-                                        heroX = latestHero?.x ?: (curB.arenaWidth * 0.5f),
-                                        heroZ = latestHero?.y ?: (curB.arenaHeight * 0.5f),
-                                        userZoom = latestUserZoom,
-                                        overviewTargetX = latestOverviewTarget.x,
-                                        overviewTargetZ = latestOverviewTarget.y,
-                                        camYawRad = latestCamYaw,
-                                        shakeOffsetX = 0f,
-                                        shakeOffsetY = 0f,
-                                        viewW = w,
-                                        viewH = h,
-                                        outView = scratchView,
-                                        outProj = scratchProj,
-                                        outViewProj = scratchVp,
-                                        outCamPos = scratchCam,
-                                        heroMounted = latestHero?.isMounted ?: true,
-                                        heroFacingRad = latestHero?.facingAngle ?: -PI.toFloat() * 0.5f
-                                    )
-                                    WorldMath.raycastScreenToGround(
-                                        sx = downPos.x,
-                                        sy = downPos.y,
-                                        viewW = w,
-                                        viewH = h,
-                                        viewProj = scratchVp,
-                                        planeY = 4f,
-                                        scratchInvVp = scratchInvVp
-                                    )?.let { (ax, az) ->
-                                        SoundManager.playUiClick()
-                                        latestOnTap(
-                                            ax.coerceIn(20f, curB.arenaWidth - 20f),
-                                            az.coerceIn(20f, curB.arenaHeight - 20f)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                ) {
-                    val shakeAmp = if (battle.screenShakeTimer > 0f) (battle.screenShakeTimer * 18f).coerceAtMost(7f) else 0f
-                    val shakeX = if (shakeAmp > 0f) (Random.nextFloat() * 2f - 1f) * shakeAmp else 0f
-                    val shakeY = if (shakeAmp > 0f) (Random.nextFloat() * 2f - 1f) * shakeAmp else 0f
-
-                    WorldMath.buildBattleCameraMatrices(
-                        battleType = battle.battleType,
-                        arenaW = battle.arenaWidth,
-                        arenaH = battle.arenaHeight,
-                        followHero = followHeroCamera,
-                        heroX = hero?.x ?: (battle.arenaWidth * 0.5f),
-                        heroZ = hero?.y ?: (battle.arenaHeight * 0.5f),
-                        userZoom = userZoom,
-                        overviewTargetX = effectiveOverviewTarget.x,
-                        overviewTargetZ = effectiveOverviewTarget.y,
-                        camYawRad = camYawRad,
-                        shakeOffsetX = shakeX,
-                        shakeOffsetY = shakeY,
-                        viewW = size.width,
-                        viewH = size.height,
-                        outView = scratchView,
-                        outProj = scratchProj,
-                        outViewProj = scratchVp,
-                        outCamPos = scratchCam,
-                        heroMounted = hero?.isMounted ?: true,
-                        heroFacingRad = hero?.facingAngle ?: -PI.toFloat() * 0.5f
-                    )
-
-                    // Projected Siege Gate HP bar
-                    battle.siegeGate?.let { gate ->
-                        if (!gate.isBreached) {
-                            val gy = WorldMath.battleTerrainHeight(battle.battleType, gate.x, gate.y, battle.arenaWidth, battle.arenaHeight, battle.biome, battle.terrainSeed) + 52f
-                            if (WorldMath.projectWorldToScreenOut(gate.x, gy, gate.y, scratchVp, size.width, size.height, projIn, projOut, projScreen)) {
-                                val sx = projScreen[0]
-                                val sy = projScreen[1]
-                                val barW = 92f
-                                val ratio = (gate.hp / gate.maxHp).coerceIn(0f, 1f)
-                                drawRoundRect(
-                                    color = ObsidianNight.copy(alpha = 0.82f),
-                                    topLeft = Offset(sx - barW / 2f - 2f, sy - 2f),
-                                    size = Size(barW + 4f, 10f),
-                                    cornerRadius = CornerRadius(4f, 4f)
-                                )
-                                drawRect(
-                                    color = Color(0xFFD4A246),
-                                    topLeft = Offset(sx - barW / 2f, sy),
-                                    size = Size(barW * ratio, 6f)
-                                )
-                            }
-                        }
-                    }
-
-                    // Crisp AoE2:DE unit HP bars (always show Hero & Commanders; show injured soldiers in Isometric view)
-                    if (!followHeroCamera && userZoom >= 0.45f) {
-                        for (u in battle.units) {
-                            if (!u.alive) continue
-                            val showBar = u.isHero || u.isCommanderLord || u.hp < u.maxHp - 0.5f
-                            if (!showBar) continue
-                            val headY = WorldMath.battleTerrainHeight(battle.battleType, u.x, u.y, battle.arenaWidth, battle.arenaHeight, battle.biome, battle.terrainSeed) +
-                                (if (u.isMounted) 36f else 27f)
-                            if (WorldMath.projectWorldToScreenOut(u.x, headY, u.y, scratchVp, size.width, size.height, projIn, projOut, projScreen)) {
-                                val sx = projScreen[0]
-                                val sy = projScreen[1]
-                                val bw = when {
-                                    u.isHero -> 42f
-                                    u.isCommanderLord -> 34f
-                                    else -> 24f
-                                }
-                                val bh = if (u.isHero) 5f else 3.5f
-                                val ratio = (u.hp / u.maxHp).coerceIn(0f, 1f)
-                                drawRect(
-                                    color = if (u.isHero) BurnishedGold.copy(alpha = 0.92f) else ObsidianNight.copy(alpha = 0.85f),
-                                    topLeft = Offset(sx - bw / 2f - 1.5f, sy - 1.5f),
-                                    size = Size(bw + 3f, bh + 3f)
-                                )
-                                drawRect(
-                                    color = ObsidianNight.copy(alpha = 0.90f),
-                                    topLeft = Offset(sx - bw / 2f, sy),
-                                    size = Size(bw, bh)
-                                )
-                                drawRect(
-                                    color = when {
-                                        u.isHero -> Color(0xFFFFD54F)
-                                        u.teamId == 0 -> Color(0xFF4BE07A)
-                                        else -> Color(0xFFEF5350)
-                                    },
-                                    topLeft = Offset(sx - bw / 2f, sy),
-                                    size = Size(bw * ratio, bh)
-                                )
-                            }
-                        }
-                    }
-
-                    // Projected crisp outlined floating Damage & Status Pops
-                    if (damageTextCache.size > 64) damageTextCache.clear()
-                    for (dp in battle.damagePops) {
-                        val alpha = (dp.life / 0.85f).coerceIn(0f, 1f)
-                        val rise = (0.85f - dp.life).coerceIn(0f, 0.85f) * 32f
-                        val py = WorldMath.battleTerrainHeight(battle.battleType, dp.x, dp.y, battle.arenaWidth, battle.arenaHeight, battle.biome, battle.terrainSeed) + 28f + rise
-                        if (WorldMath.projectWorldToScreenOut(dp.x, py, dp.y, scratchVp, size.width, size.height, projIn, projOut, projScreen)) {
-                            val sx = projScreen[0]
-                            val sy = projScreen[1]
-                            val measured = damageTextCache.getOrPut(dp.text) {
-                                textMeasurer.measure(
-                                    text = dp.text,
-                                    style = TextStyle(
-                                        color = Color.White,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                )
-                            }
-                            val tx = sx - measured.size.width / 2f
-                            drawText(
-                                textLayoutResult = measured,
-                                color = Color.Black.copy(alpha = alpha * 0.88f),
-                                topLeft = Offset(tx + 1.5f, sy + 1.5f)
-                            )
-                            drawText(
-                                textLayoutResult = measured,
-                                color = Color(dp.colorHex).copy(alpha = alpha),
-                                topLeft = Offset(tx, sy)
-                            )
-                        }
-                    }
-                }
 
                 if (showTacticalMap2D) {
                     TacticalStrategyMap2D(
@@ -986,7 +649,7 @@ fun BattleScreen(
                     )
                 }
 
-                // Fixed Battle Camera Mode & 3D Orbit Pill (Top-Left of 3D Arena)
+                // Compact 2D Camera Mode & Zoom Pill
                 if (!showTacticalMap2D) {
                     Surface(
                         shape = RoundedCornerShape(24.dp),
@@ -1028,43 +691,42 @@ fun BattleScreen(
                                                 trackHeroInIsometric = false
                                             }
                                         } else {
-                                            val f = hero?.facingAngle ?: 0f
-                                            camYawRad = atan2(-cos(f), -sin(f))
-                                            userZoom = 1.0f
+                                            userZoom = 1.65f
                                         }
                                     }
                                     .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)
                             )
+                            val canZoomOut = userZoom > 1.01f
+                            val canZoomIn = userZoom < 2.59f
                             IconButton(
+                                enabled = canZoomOut,
                                 onClick = {
                                     SoundManager.playUiClick()
-                                    val minZ = if (followHeroCamera) 0.65f else 0.42f
-                                    val maxZ = if (followHeroCamera) 1.65f else 2.4f
-                                    userZoom = (userZoom * 0.80f).coerceIn(minZ, maxZ)
+                                    userZoom = (userZoom * 0.80f).coerceIn(1.0f, 2.6f)
                                 },
                                 modifier = Modifier.testTag("battle_zoom_out_button")
                             ) {
-                                Text("-", color = PaleGold, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                                Text(
+                                    "-",
+                                    color = if (canZoomOut) PaleGold else AgedScroll.copy(alpha = 0.4f),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 18.sp
+                                )
                             }
                             IconButton(
+                                enabled = canZoomIn,
                                 onClick = {
                                     SoundManager.playUiClick()
-                                    val minZ = if (followHeroCamera) 0.65f else 0.42f
-                                    val maxZ = if (followHeroCamera) 1.65f else 2.4f
-                                    userZoom = (userZoom * 1.25f).coerceIn(minZ, maxZ)
+                                    userZoom = (userZoom * 1.25f).coerceIn(1.0f, 2.6f)
                                 },
                                 modifier = Modifier.testTag("battle_zoom_in_button")
                             ) {
-                                Text("+", color = PaleGold, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-                            }
-                            IconButton(
-                                onClick = {
-                                    SoundManager.playUiClick()
-                                    camYawRad = (camYawRad + (PI / 4.0).toFloat()) % (2f * PI.toFloat())
-                                },
-                                modifier = Modifier.testTag("battle_rotate_3d_button")
-                            ) {
-                                Icon(Icons.Default.Refresh, contentDescription = "Rotate Isometric Camera", tint = BurnishedGold, modifier = Modifier.size(18.dp))
+                                Text(
+                                    "+",
+                                    color = if (canZoomIn) PaleGold else AgedScroll.copy(alpha = 0.4f),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 18.sp
+                                )
                             }
                         }
                     }
@@ -1221,10 +883,7 @@ fun BattleScreen(
                                 if (!followHeroCamera && !battle.isDeploymentPhase && hypot(jx, jy) > 0.08f) {
                                     trackHeroInIsometric = true
                                 }
-                                val yaw = latestCamYaw
-                                val wx = jx * cos(yaw) + jy * sin(yaw)
-                                val wy = -jx * sin(yaw) + jy * cos(yaw)
-                                onJoystickMove(wx, wy)
+                                onJoystickMove(jx, jy)
                             },
                             modifier = Modifier.testTag("battle_joystick")
                         )

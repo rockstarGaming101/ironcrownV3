@@ -1350,7 +1350,8 @@ class PbrMaterialBank(
         photoPbrCache.clear()
         sharedUploadBuf = null
         upscaleHorizScratch = null
-        if (isSameValidGlContext(ownerContext)) {
+        val curCtx = android.opengl.EGL14.eglGetCurrentContext()
+        if (ownerContext != android.opengl.EGL14.EGL_NO_CONTEXT && curCtx == ownerContext) {
             if (textureArrayId != 0 && GLES30.glIsTexture(textureArrayId)) {
                 GLES30.glDeleteTextures(1, intArrayOf(textureArrayId), 0)
             }
