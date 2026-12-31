@@ -205,7 +205,7 @@ fun CampaignMapScreen(
             factory = { ctx ->
                 CalradiaGLSurfaceView(ctx).also { view ->
                     view.renderer.onFirstFrameRendered = {
-                        view.postDelayed({ mapGlReady = true }, 16L)
+                        view.post { mapGlReady = true }
                     }
                     glSurfaceRef = view
                 }
@@ -224,7 +224,7 @@ fun CampaignMapScreen(
             },
             onRelease = { glView ->
                 glView.renderer.onFirstFrameRendered = null
-                glView.onPause()
+                glView.shutdown()
             },
             modifier = Modifier.fillMaxSize()
         )

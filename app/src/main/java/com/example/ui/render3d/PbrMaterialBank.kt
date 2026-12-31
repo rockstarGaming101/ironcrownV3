@@ -19,7 +19,8 @@ import kotlin.math.*
  */
 class PbrMaterialBank(
     private val context: Context? = null,
-    deferredUpload: Boolean = false
+    deferredUpload: Boolean = false,
+    private val uploadPbrParams: Boolean = false
 ) {
 
     companion object {
@@ -74,6 +75,7 @@ class PbrMaterialBank(
         private val albedoLock = Any()
         private val pbrParamLock = Any()
         private val prewarmStarted = java.util.concurrent.atomic.AtomicBoolean(false)
+        private val globalPhotoAlbedoCache = java.util.concurrent.ConcurrentHashMap<Int, ByteArray>(5)
 
         @Volatile
         private var cachedLayers: Array<ByteArray>? = null
@@ -88,9 +90,11 @@ class PbrMaterialBank(
             }
         }
 
-        fun prewarm(@Suppress("UNUSED_PARAMETER") context: Context? = null) {
+        fun prewarm(@Suppress("UNUSED_PARAMETER") context: Context? = null, includePbrParams: Boolean = false) {
             getOrBuildLayers(null)
-            getOrBuildPbrParamLayers(null)
+            if (includePbrParams) {
+                getOrBuildPbrParamLayers(null)
+            }
         }
 
         fun ensurePrewarmStarted(@Suppress("UNUSED_PARAMETER") context: Context? = null) {
@@ -943,7 +947,6 @@ class PbrMaterialBank(
     val isFullyUploaded: Boolean get() = uploadPhase >= 4
     private var sharedUploadBuf: ByteBuffer? = null
     private var upscaleHorizScratch: FloatArray? = null
-    private val photoAlbedoCache = HashMap<Int, ByteArray>(5)
     private val photoPbrCache = HashMap<Int, ByteArray>(5)
 
     private fun obtainUploadBuf(byteCount: Int): ByteBuffer {
@@ -976,23 +979,24 @@ class PbrMaterialBank(
             GLES30.glTexParameterf(GLES30.GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY_EXT, maxAniso)
         }
 
+        val pbrAllocSize = if (uploadPbrParams) gpuTexSize else 1
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D_ARRAY, pbrParamArrayId)
         GLES30.glTexImage3D(
             GLES30.GL_TEXTURE_2D_ARRAY, 0, GLES30.GL_RGBA8,
-            gpuTexSize, gpuTexSize, LAYER_COUNT, 0,
+            pbrAllocSize, pbrAllocSize, LAYER_COUNT, 0,
             GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null
         )
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D_ARRAY, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR)
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D_ARRAY, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D_ARRAY, GLES30.GL_TEXTURE_MIN_FILTER, if (uploadPbrParams) GLES30.GL_LINEAR_MIPMAP_LINEAR else GLES30.GL_NEAREST)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D_ARRAY, GLES30.GL_TEXTURE_MAG_FILTER, if (uploadPbrParams) GLES30.GL_LINEAR else GLES30.GL_NEAREST)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D_ARRAY, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_REPEAT)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D_ARRAY, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_REPEAT)
-        if (maxAniso > 1f) {
+        if (uploadPbrParams && maxAniso > 1f) {
             GLES30.glTexParameterf(GLES30.GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY_EXT, maxAniso)
         }
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D_ARRAY, 0)
 
         if (!deferredUpload) {
-            prewarm(null)
+            prewarm(null, includePbrParams = uploadPbrParams)
             while (!uploadNextStage()) {
                 // Synchronous completion
             }
@@ -1014,29 +1018,42 @@ class PbrMaterialBank(
 
     fun uploadNextStage(): Boolean {
         if (released) return true
+        val layersPerSlice = 4
         when (uploadPhase) {
             0 -> {
-                uploadAlbedoRange(0, LAYER_COUNT)
-                uploadCursor = LAYER_COUNT
-                uploadPhase = 1
+                val nextEnd = (uploadCursor + layersPerSlice).coerceAtMost(LAYER_COUNT)
+                uploadAlbedoRange(uploadCursor, nextEnd)
+                uploadCursor = nextEnd
+                if (uploadCursor >= LAYER_COUNT) {
+                    uploadPhase = 1
+                }
             }
             1 -> {
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D_ARRAY, textureArrayId)
                 GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D_ARRAY)
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D_ARRAY, 0)
-                uploadPhase = 2
-                uploadCursor = 0
+                if (!uploadPbrParams) {
+                    photoPbrCache.clear()
+                    sharedUploadBuf = null
+                    upscaleHorizScratch = null
+                    uploadPhase = 4
+                } else {
+                    uploadPhase = 2
+                    uploadCursor = 0
+                }
             }
             2 -> {
-                uploadPbrRange(0, LAYER_COUNT)
-                uploadCursor = LAYER_COUNT
-                uploadPhase = 3
+                val nextEnd = (uploadCursor + layersPerSlice).coerceAtMost(LAYER_COUNT)
+                uploadPbrRange(uploadCursor, nextEnd)
+                uploadCursor = nextEnd
+                if (uploadCursor >= LAYER_COUNT) {
+                    uploadPhase = 3
+                }
             }
             3 -> {
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D_ARRAY, pbrParamArrayId)
                 GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D_ARRAY)
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D_ARRAY, 0)
-                photoAlbedoCache.clear()
                 photoPbrCache.clear()
                 sharedUploadBuf = null
                 upscaleHorizScratch = null
@@ -1056,7 +1073,7 @@ class PbrMaterialBank(
     }
 
     private fun ensurePhotoLayerDecoded(layer: Int, spec: PhotoLayerSpec) {
-        if (photoAlbedoCache.containsKey(layer)) return
+        if (globalPhotoAlbedoCache.containsKey(layer) && (!uploadPbrParams || photoPbrCache.containsKey(layer))) return
         val ctx = context ?: return
         try {
             val opts = BitmapFactory.Options().apply {
@@ -1137,6 +1154,9 @@ class PbrMaterialBank(
                 }
             }
 
+            globalPhotoAlbedoCache[layer] = albedoBytes
+            if (!uploadPbrParams) return
+
             Thread.yield()
             // Dual-scale wrapping Sobel tangent-space normal map (fine 3x3 micro-grain + macro 2-px bevel relief)
             val pbrBytes = ByteArray(count * 4)
@@ -1172,7 +1192,6 @@ class PbrMaterialBank(
                     pbrBytes[pi++] = ((ny * 0.5f + 0.5f) * 255f).roundToInt().coerceIn(0, 255).toByte()
                 }
             }
-            photoAlbedoCache[layer] = albedoBytes
             photoPbrCache[layer] = pbrBytes
         } catch (_: Throwable) {
             // Gracefully fall back to procedural layer if resource decode fails
@@ -1267,7 +1286,7 @@ class PbrMaterialBank(
             if (spec != null && context != null) {
                 ensurePhotoLayerDecoded(layer, spec)
             }
-            val photoBytes = photoAlbedoCache[layer]
+            val photoBytes = globalPhotoAlbedoCache[layer]
             if (photoBytes != null) {
                 buf.clear()
                 buf.put(photoBytes)
@@ -1328,7 +1347,6 @@ class PbrMaterialBank(
     fun release() {
         if (released) return
         released = true
-        photoAlbedoCache.clear()
         photoPbrCache.clear()
         sharedUploadBuf = null
         upscaleHorizScratch = null

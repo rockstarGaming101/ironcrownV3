@@ -85,6 +85,7 @@ class MainActivity : ComponentActivity() {
                 IroncrownApp()
             }
         }
+        applyImmersiveMode()
     }
 
     private fun applyImmersiveMode() {
@@ -108,7 +109,7 @@ class MainActivity : ComponentActivity() {
         super.onWindowFocusChanged(hasFocus)
         window.decorView.removeCallbacks(hideBarsRunnable)
         if (!hasFocus || isFinishing || isDestroyed) return
-        window.decorView.postDelayed(hideBarsRunnable, 250L)
+        window.decorView.post(hideBarsRunnable)
     }
 
     override fun onDestroy() {

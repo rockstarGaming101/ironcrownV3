@@ -55,7 +55,7 @@ open class EglTextureView(context: Context) : TextureView(context), TextureView.
 
     open fun onPause() {
         paused = true
-        renderThread?.setPaused(true)
+        renderThread?.setPausedAndAwaitIdle(PAUSE_AWAIT_MS)
     }
 
     open fun onResume() {
@@ -68,6 +68,15 @@ open class EglTextureView(context: Context) : TextureView(context), TextureView.
             if (isAvailable && st != null && rendererRef != null) {
                 startThread(st, width.coerceAtLeast(1), height.coerceAtLeast(1))
             }
+        }
+    }
+
+    fun shutdown() {
+        paused = true
+        val t = renderThread ?: return
+        val exited = t.requestExitAndAwait(DESTROY_AWAIT_MS, releaseIfTimedOut = false)
+        if (exited && renderThread === t) {
+            renderThread = null
         }
     }
 
@@ -89,10 +98,12 @@ open class EglTextureView(context: Context) : TextureView(context), TextureView.
         val t = renderThread
         renderThread = null
         if (t != null) {
-            // Non-blocking shutdown: GL thread releases GL resources, EGL surface/context,
-            // and the SurfaceTexture itself without ever stalling the main thread.
-            t.requestExitAndReleaseSurface()
-            return false
+            // Wait briefly for the GL thread to finish any active frame/swap and destroy the
+            // EGLSurface before returning. That guarantees zero queueBuffer -19 / EGL_BAD_SURFACE.
+            val exited = t.requestExitAndAwait(DESTROY_AWAIT_MS, releaseIfTimedOut = true)
+            // If the GL thread exited cleanly, let Android reclaim the SurfaceTexture immediately.
+            // Otherwise, the GL thread releases it itself in finally once it finishes.
+            return exited
         }
         return true
     }
@@ -104,13 +115,19 @@ open class EglTextureView(context: Context) : TextureView(context), TextureView.
     override fun onDetachedFromWindow() {
         val t = renderThread
         renderThread = null
-        t?.requestExitAndReleaseSurface()
+        if (t != null) {
+            t.requestExitAndAwait(DESTROY_AWAIT_MS, releaseIfTimedOut = true)
+        }
         super.onDetachedFromWindow()
     }
 
     private fun startThread(surface: SurfaceTexture, width: Int, height: Int) {
         val renderer = rendererRef ?: return
-        renderThread?.requestExitAndReleaseSurface()
+        val prev = renderThread
+        renderThread = null
+        if (prev != null) {
+            prev.requestExitAndAwait(DESTROY_AWAIT_MS, releaseIfTimedOut = false)
+        }
         val t = GlRenderThread(
             surfaceTexture = surface,
             initialWidth = width,
@@ -146,6 +163,9 @@ open class EglTextureView(context: Context) : TextureView(context), TextureView.
         private var sizeChanged = true
         private var isPaused = initiallyPaused
         private var shouldExit = false
+        private var surfaceValid = true
+        private var inFrame = false
+        private var exited = false
         private var releaseSurfaceOnExit = false
 
         private var eglDisplay: EGLDisplay = EGL14.EGL_NO_DISPLAY
@@ -156,6 +176,26 @@ open class EglTextureView(context: Context) : TextureView(context), TextureView.
             synchronized(lock) {
                 isPaused = paused
                 lock.notifyAll()
+            }
+        }
+
+        fun setPausedAndAwaitIdle(timeoutMs: Long) {
+            val isSelf = currentThread() === this
+            val deadlineNs = System.nanoTime() + timeoutMs * 1_000_000L
+            synchronized(lock) {
+                isPaused = true
+                lock.notifyAll()
+                if (isSelf) return
+                while (!exited && inFrame) {
+                    val remNs = deadlineNs - System.nanoTime()
+                    if (remNs <= 0L) break
+                    try {
+                        lock.wait(remNs / 1_000_000L, (remNs % 1_000_000L).toInt())
+                    } catch (_: InterruptedException) {
+                        currentThread().interrupt()
+                        break
+                    }
+                }
             }
         }
 
@@ -178,29 +218,62 @@ open class EglTextureView(context: Context) : TextureView(context), TextureView.
 
         fun queueEvent(event: Runnable) {
             synchronized(lock) {
-                if (!shouldExit) {
+                if (!shouldExit && surfaceValid) {
                     events.addLast(event)
                     lock.notifyAll()
                 }
             }
         }
 
-        fun requestExitAndReleaseSurface() {
+        fun markReleaseSurfaceOnExitIfRunning() {
+            synchronized(lock) {
+                if (!exited) {
+                    releaseSurfaceOnExit = true
+                }
+            }
+        }
+
+        fun requestExitAndAwait(timeoutMs: Long, releaseIfTimedOut: Boolean): Boolean {
+            val isSelf = currentThread() === this
+            val deadlineNs = System.nanoTime() + timeoutMs * 1_000_000L
             synchronized(lock) {
                 shouldExit = true
-                releaseSurfaceOnExit = true
+                surfaceValid = false
+                isPaused = true
                 lock.notifyAll()
+                if (isSelf) {
+                    if (releaseIfTimedOut && !exited) {
+                        releaseSurfaceOnExit = true
+                    }
+                    return exited
+                }
+                while (!exited) {
+                    val remNs = deadlineNs - System.nanoTime()
+                    if (remNs <= 0L) break
+                    try {
+                        lock.wait(remNs / 1_000_000L, (remNs % 1_000_000L).toInt())
+                    } catch (_: InterruptedException) {
+                        currentThread().interrupt()
+                        break
+                    }
+                }
+                if (!exited && releaseIfTimedOut) {
+                    releaseSurfaceOnExit = true
+                }
+                return exited
             }
         }
 
         override fun run() {
             try {
                 priority = (NORM_PRIORITY + 1).coerceAtMost(MAX_PRIORITY)
-                if (shouldExit) return
+                if (synchronized(lock) { shouldExit || !surfaceValid }) return
                 if (!initEgl()) return
+                if (synchronized(lock) { shouldExit || !surfaceValid }) return
                 synchronized(rendererLock) {
                     renderer.onSurfaceCreated(null, null)
                 }
+                if (synchronized(lock) { shouldExit || !surfaceValid }) return
                 var nextFrameNs = System.nanoTime()
 
                 while (true) {
@@ -210,10 +283,10 @@ open class EglTextureView(context: Context) : TextureView(context), TextureView.
                     var drainedEvents: ArrayList<Runnable>? = null
 
                     synchronized(lock) {
-                        while (!shouldExit && isPaused && events.isEmpty()) {
+                        while (!shouldExit && surfaceValid && isPaused && events.isEmpty()) {
                             lock.wait()
                         }
-                        if (shouldExit) break
+                        if (shouldExit || !surfaceValid) break
                         if (events.isNotEmpty()) {
                             val list = ArrayList<Runnable>(events.size)
                             while (events.isNotEmpty()) {
@@ -225,41 +298,63 @@ open class EglTextureView(context: Context) : TextureView(context), TextureView.
                         h = height
                         doResize = sizeChanged
                         sizeChanged = false
+                        inFrame = true
                     }
 
-                    if (drainedEvents != null) {
-                        for (i in 0 until drainedEvents.size) {
-                            try {
-                                drainedEvents[i].run()
-                            } catch (t: Throwable) {
-                                Log.e(TAG, "Queued GL event failed", t)
-                            }
-                        }
-                    }
-
-                    synchronized(rendererLock) {
-                        if (doResize) {
-                            if (appliedBufferW != w || appliedBufferH != h) {
+                    var stopLoop = false
+                    try {
+                        if (drainedEvents != null) {
+                            for (i in 0 until drainedEvents.size) {
+                                if (synchronized(lock) { shouldExit || !surfaceValid }) {
+                                    stopLoop = true
+                                    break
+                                }
                                 try {
-                                    surfaceTexture.setDefaultBufferSize(w, h)
-                                    appliedBufferW = w
-                                    appliedBufferH = h
-                                } catch (_: Throwable) {
+                                    drainedEvents[i].run()
+                                } catch (t: Throwable) {
+                                    Log.e(TAG, "Queued GL event failed", t)
                                 }
                             }
-                            renderer.onSurfaceChanged(null, w, h)
                         }
 
-                        renderer.onDrawFrame(null)
-                    }
+                        if (!stopLoop && synchronized(lock) { !shouldExit && surfaceValid && !isPaused }) {
+                            synchronized(rendererLock) {
+                                if (doResize) {
+                                    if (appliedBufferW != w || appliedBufferH != h) {
+                                        try {
+                                            surfaceTexture.setDefaultBufferSize(w, h)
+                                            appliedBufferW = w
+                                            appliedBufferH = h
+                                        } catch (_: Throwable) {
+                                        }
+                                    }
+                                    renderer.onSurfaceChanged(null, w, h)
+                                }
 
-                    if (!EGL14.eglSwapBuffers(eglDisplay, eglSurface)) {
-                        val err = EGL14.eglGetError()
-                        if (err == EGL14.EGL_CONTEXT_LOST || err == EGL14.EGL_BAD_SURFACE || err == EGL14.EGL_BAD_NATIVE_WINDOW) {
-                            Log.w(TAG, "EGL swap ended with error 0x${err.toString(16)}; stopping GL thread")
-                            break
+                                renderer.onDrawFrame(null)
+                            }
+
+                            val canSwap = synchronized(lock) { !shouldExit && surfaceValid && !isPaused }
+                            if (canSwap) {
+                                if (!EGL14.eglSwapBuffers(eglDisplay, eglSurface)) {
+                                    val err = EGL14.eglGetError()
+                                    if (err == EGL14.EGL_CONTEXT_LOST || err == EGL14.EGL_BAD_SURFACE || err == EGL14.EGL_BAD_NATIVE_WINDOW) {
+                                        val expected = synchronized(lock) { shouldExit || !surfaceValid }
+                                        if (!expected) {
+                                            Log.w(TAG, "EGL swap ended with error 0x${err.toString(16)}; stopping GL thread")
+                                        }
+                                        stopLoop = true
+                                    }
+                                }
+                            }
+                        }
+                    } finally {
+                        synchronized(lock) {
+                            inFrame = false
+                            lock.notifyAll()
                         }
                     }
+                    if (stopLoop || synchronized(lock) { shouldExit || !surfaceValid }) break
 
                     // Crisp monotonic 60 FPS (16.67 ms) frame pacing with zero stutter-amplifying sleep backoff.
                     val frameCapMs = targetFrameMsProvider()
@@ -279,7 +374,7 @@ open class EglTextureView(context: Context) : TextureView(context), TextureView.
                         val waitMs = remainingNs / 1_000_000L
                         val waitNanos = (remainingNs % 1_000_000L).toInt()
                         synchronized(lock) {
-                            if (!shouldExit && !isPaused && events.isEmpty() && !sizeChanged) {
+                            if (!shouldExit && surfaceValid && !isPaused && events.isEmpty() && !sizeChanged) {
                                 lock.wait(waitMs, waitNanos)
                             }
                         }
@@ -291,6 +386,18 @@ open class EglTextureView(context: Context) : TextureView(context), TextureView.
             } finally {
                 drainEventsSafely()
                 releaseGlAndEgl()
+                val shouldReleaseSurface = synchronized(lock) {
+                    inFrame = false
+                    exited = true
+                    lock.notifyAll()
+                    releaseSurfaceOnExit
+                }
+                if (shouldReleaseSurface) {
+                    try {
+                        surfaceTexture.release()
+                    } catch (_: Throwable) {
+                    }
+                }
             }
         }
 
@@ -414,9 +521,10 @@ open class EglTextureView(context: Context) : TextureView(context), TextureView.
                 eglSurface != EGL14.EGL_NO_SURFACE
             if (hasCurrent) {
                 try {
-                    EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)
-                    synchronized(rendererLock) {
-                        onReleaseGl?.invoke()
+                    if (EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)) {
+                        synchronized(rendererLock) {
+                            onReleaseGl?.invoke()
+                        }
                     }
                 } catch (_: Throwable) {
                 }
@@ -438,12 +546,6 @@ open class EglTextureView(context: Context) : TextureView(context), TextureView.
                 }
                 // Do not call eglTerminate() on EGL_DEFAULT_DISPLAY because HWUI shares it.
             }
-            if (releaseSurfaceOnExit) {
-                try {
-                    surfaceTexture.release()
-                } catch (_: Throwable) {
-                }
-            }
         }
 
         private companion object {
@@ -455,5 +557,7 @@ open class EglTextureView(context: Context) : TextureView(context), TextureView.
     private companion object {
         const val DEFAULT_TARGET_FRAME_MS = 16L
         const val FRAME_INTERVAL_60_FPS_NS = 16_666_667L
+        const val PAUSE_AWAIT_MS = 150L
+        const val DESTROY_AWAIT_MS = 450L
     }
 }

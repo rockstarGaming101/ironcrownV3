@@ -127,10 +127,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 CalradiaNavGraph.isWalkableLand(1600f, 1000f)
                 WorldMath.prewarmCampaignTerrain()
+                Thread.yield()
                 try { CampaignMap3DRenderer.prewarm() } catch (_: Throwable) {}
+                Thread.yield()
                 try { PbrMaterialBank.prewarm(application) } catch (_: Throwable) {}
+                Thread.yield()
                 try { MedievalModelLibrary.prewarm(application) } catch (_: Throwable) {}
-                try { SkinnedModelBank.prewarmCommon(application) } catch (_: Throwable) {}
             } catch (_: Throwable) {
             }
         }

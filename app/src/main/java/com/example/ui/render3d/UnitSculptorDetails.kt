@@ -55,7 +55,7 @@ internal object UnitSculptorDetails {
                     out.y = hy - 0.028f - t * len
                     out.z = hz + cos(arc) * (0.105f * (0.85f + 0.25f * sin(t * PI.toFloat())) + strandRipple) + sa * 0.018f
                     out.nx = sin(arc) * 0.6f; out.ny = -0.35f; out.nz = cos(arc)
-                    out.ao = 0.78f + (1f - t) * 0.18f + sin(arc * 7f) * 0.05f
+                    out.ao = (0.72f + (1f - t) * 0.22f + sin(arc * 7f) * 0.12f).coerceIn(0.46f, 1.04f)
                     out.j0 = jHead; out.w0 = 1f
                 }
                 // Connected sculpted sideburn cheek locks framing jaw cleanly
@@ -115,7 +115,7 @@ internal object UnitSculptorDetails {
                 out.y = hy + 0.09f - t * (if (spec.hasLongHair) 0.27f else 0.18f)
                 out.z = hz + cos(arc) * (0.118f + t * 0.025f + wave)
                 out.nx = sin(arc); out.ny = -0.15f; out.nz = cos(arc)
-                out.ao = 0.84f - t * 0.14f + sin(arc * 6f) * 0.04f
+                out.ao = (0.78f - t * 0.22f + sin(arc * 6f) * 0.12f).coerceIn(0.44f, 1.02f)
                 out.j0 = jHead; out.w0 = 1f
             }
             if (spec.hasLongHair) {
@@ -1145,6 +1145,19 @@ internal object UnitSculptorDetails {
             mb.addSculptedDome(sTop.x, sTop.y, sTop.z, 0.026f, 0.022f, 0.016f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f, 2, 6, jPelvis, M_GOLD, spec.accentR, spec.accentG, spec.accentB)
             mb.addSculptedDome(sMid.x, sMid.y, sMid.z, 0.022f, 0.018f, 0.014f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f, 2, 6, jPelvis, M_GOLD, spec.accentR, spec.accentG, spec.accentB)
             mb.addSculptedDome(sBot.x, sBot.y, sBot.z, 0.020f, 0.028f, 0.014f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f, 2, 6, jPelvis, M_GOLD, spec.accentR, spec.accentG, spec.accentB)
+            // Twin leather scabbard hanger straps linking belt to locket & mid-band
+            mb.addBoneTube(
+                MedievalCharacterSculptor.Vec3(-0.185f, waistY + 0.03f, 0.06f),
+                sTop,
+                0.008f, 0.006f, 0.008f, 0.006f,
+                jPelvis, jPelvis, M_LEATHER, spec.leatherR * 0.72f, spec.leatherG * 0.68f, spec.leatherB * 0.64f, rings = 2, segs = 5
+            )
+            mb.addBoneTube(
+                MedievalCharacterSculptor.Vec3(-0.190f, waistY + 0.03f, -0.05f),
+                sMid,
+                0.008f, 0.006f, 0.008f, 0.006f,
+                jPelvis, jPelvis, M_LEATHER, spec.leatherR * 0.72f, spec.leatherG * 0.68f, spec.leatherB * 0.64f, rings = 2, segs = 5
+            )
         }
         // Diagonal leather sword-belt baldric with brass buckle on heavy armored troops
         if ((spec.hasTassets || spec.hasGorget) && !spec.hasSash && spec.tabardStyle != 3) {
@@ -1168,9 +1181,15 @@ internal object UnitSculptorDetails {
                 mb.addSculptedDome(side * 0.155f, waistY + 0.01f, 0.132f, 0.013f, 0.013f, 0.009f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f, 2, 6, jPelvis, M_GOLD, spec.accentR, spec.accentG, spec.accentB)
             }
         }
-        // Leather utility belt pouch on right hip with overlapping flap & brass clasp buckle
+        // Leather utility belt pouch on right hip with overlapping flap seam & brass clasp buckle
         if (spec.hasBeltPouch) {
-            mb.addSculptedDome(0.20f, waistY - 0.02f, 0.05f, 0.042f, 0.058f, 0.036f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f, 3, 8, jPelvis, M_LEATHER, spec.leatherR * 0.92f, spec.leatherG * 0.88f, spec.leatherB * 0.84f)
+            mb.addSculptedDome(0.20f, waistY - 0.02f, 0.05f, 0.042f, 0.058f, 0.036f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f, 3, 8, jPelvis, M_LEATHER, spec.leatherR * 0.90f, spec.leatherG * 0.84f, spec.leatherB * 0.78f)
+            mb.addBoneTube(
+                MedievalCharacterSculptor.Vec3(0.228f, waistY + 0.008f, 0.024f),
+                MedievalCharacterSculptor.Vec3(0.228f, waistY + 0.008f, 0.076f),
+                0.008f, 0.006f, 0.008f, 0.006f,
+                jPelvis, jPelvis, M_LEATHER, spec.leatherR * 0.62f, spec.leatherG * 0.56f, spec.leatherB * 0.50f, rings = 2, segs = 5
+            )
             mb.addSculptedDome(0.236f, waistY - 0.018f, 0.05f, 0.010f, 0.016f, 0.014f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f, 2, 6, jPelvis, M_GOLD, spec.accentR, spec.accentG, spec.accentB)
         }
     }
@@ -1219,16 +1238,33 @@ internal object UnitSculptorDetails {
             out.ao = 0.82f + sin(t * PI.toFloat()) * 0.10f
             out.j0 = jHead; out.w0 = 1f
         }
-        // Brass brow-band across forehead
+        // Leather browband strap beneath brass forehead rivets
+        mb.addBoneTube(
+            MedievalCharacterSculptor.Vec3(headBaseX + 0.068f, headBaseY + 0.072f, -0.130f),
+            MedievalCharacterSculptor.Vec3(headBaseX + 0.105f, headBaseY + 0.088f, 0f),
+            0.011f, 0.007f, 0.011f, 0.007f,
+            jHead, jHead, M_LEATHER, 0.24f, 0.16f, 0.11f, rings = 2, segs = 5
+        )
+        mb.addBoneTube(
+            MedievalCharacterSculptor.Vec3(headBaseX + 0.105f, headBaseY + 0.088f, 0f),
+            MedievalCharacterSculptor.Vec3(headBaseX + 0.068f, headBaseY + 0.072f, 0.130f),
+            0.011f, 0.007f, 0.011f, 0.007f,
+            jHead, jHead, M_LEATHER, 0.24f, 0.16f, 0.11f, rings = 2, segs = 5
+        )
         mb.addRivetRing(headBaseX + 0.06f, headBaseY + 0.08f, 0f, 0.03f, 0.118f, 5, 0.0085f, jHead, M_GOLD, 0.92f, 0.76f, 0.36f, startAngle = -1.2f, endAngle = 1.2f)
         for (side in intArrayOf(-1, 1)) {
             val zS = side * 0.132f
-            // Cheek straps linking noseband/bit up to poll
+            // Cheek straps linking noseband/bit up to poll + mid-cheek brass adjustment buckle
             mb.addBoneTube(
                 MedievalCharacterSculptor.Vec3(muzzleX - 0.01f, muzzleY, side * 0.088f),
                 MedievalCharacterSculptor.Vec3(headBaseX + 0.04f, headBaseY + 0.06f, zS),
                 0.011f, 0.007f, 0.011f, 0.007f,
                 jHead, jHead, M_LEATHER, 0.26f, 0.17f, 0.11f, rings = 3, segs = 6
+            )
+            mb.addSculptedDome(
+                (muzzleX + headBaseX + 0.03f) * 0.5f, (muzzleY + headBaseY + 0.06f) * 0.5f, side * 0.114f,
+                0.014f, 0.014f, 0.008f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f,
+                2, 6, jHead, M_GOLD, 0.90f, 0.74f, 0.34f
             )
             // Forged brass bit ring at mouth corners & temple bridle rosette boss
             mb.addSculptedDome(
@@ -1410,7 +1446,7 @@ internal object UnitSculptorDetails {
                     out.y = ny + sa * ry
                     out.z = ca * rz
                     out.nx = 0.46f; out.ny = sa * 0.85f; out.nz = ca
-                    out.ao = (0.74f + u * 0.24f) * (0.84f + sa * 0.14f)
+                    out.ao = (0.56f + u * 0.40f) * (0.78f + sa * 0.20f)
                     out.j0 = jNeck; out.w0 = (1f - t * 0.70f).coerceIn(0f, 1f); out.j1 = jHead; out.w1 = (t * 0.70f).coerceIn(0f, 1f)
                 }
             }
@@ -1596,11 +1632,20 @@ internal object UnitSculptorDetails {
             }
             else -> Unit
         }
-        // Raider / horse archer leather saddlebags behind cantle with brass clasps & strap buckles
+        // Raider / horse archer leather saddlebags behind cantle with flap seam, double straps & brass clasps
         if (spec.hasSaddleBags) {
             for (side in intArrayOf(-1, 1)) {
-                mb.addSculptedDome(-0.50f, 1.14f, side * (0.33f * bulk), 0.14f, 0.12f, 0.072f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f, 3, 8, jPelvis, M_LEATHER, 0.42f, 0.30f, 0.20f)
-                mb.addSculptedDome(-0.50f, 1.15f, side * (0.398f * bulk), 0.018f, 0.022f, 0.010f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f, 2, 6, jPelvis, M_GOLD, 0.90f, 0.74f, 0.34f)
+                val zBag = side * (0.33f * bulk)
+                mb.addSculptedDome(-0.50f, 1.14f, zBag, 0.14f, 0.12f, 0.072f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f, 3, 8, jPelvis, M_LEATHER, 0.40f, 0.28f, 0.19f)
+                for (stOff in floatArrayOf(-0.055f, 0.055f)) {
+                    mb.addBoneTube(
+                        MedievalCharacterSculptor.Vec3(-0.50f + stOff, 1.23f, zBag + side * 0.050f),
+                        MedievalCharacterSculptor.Vec3(-0.50f + stOff, 1.07f, zBag + side * 0.062f),
+                        0.011f, 0.006f, 0.011f, 0.006f,
+                        jPelvis, jPelvis, M_LEATHER, 0.22f, 0.15f, 0.10f, rings = 2, segs = 5
+                    )
+                    mb.addSculptedDome(-0.50f + stOff, 1.13f, zBag + side * 0.068f, 0.013f, 0.017f, 0.008f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f, 2, 6, jPelvis, M_GOLD, 0.90f, 0.74f, 0.34f)
+                }
             }
         }
     }

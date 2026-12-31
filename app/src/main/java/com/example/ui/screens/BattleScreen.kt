@@ -122,6 +122,13 @@ fun BattleScreen(
     }
 
     val followHeroCamera = battle.battleType == BattleType.TOURNAMENT && hero != null
+    var trackHeroInIsometric by remember(battle.battleType, battle.enemyName) { mutableStateOf(true) }
+    val trackingHero = (followHeroCamera || (trackHeroInIsometric && !battle.isDeploymentPhase)) && hero != null
+    val effectiveOverviewTarget = if (trackingHero && hero != null) {
+        Offset(hero.x, hero.y)
+    } else {
+        overviewTarget
+    }
 
     val textMeasurer = rememberTextMeasurer()
     val damageTextCache = remember { HashMap<String, TextLayoutResult>(32) }
@@ -140,6 +147,9 @@ fun BattleScreen(
                 overviewTarget = Offset(curHero.x, curHero.y)
             } else {
                 overviewTarget = Offset(battle.arenaWidth * 0.5f, battle.arenaHeight * 0.5f)
+            }
+            if (!battle.isDeploymentPhase) {
+                trackHeroInIsometric = true
             }
             camYawRad = (PI / 4.0).toFloat()
             userZoom = userZoom.coerceIn(0.42f, 2.4f)
@@ -192,8 +202,9 @@ fun BattleScreen(
 
     val latestBattle by rememberUpdatedState(battle)
     val latestFollowHero by rememberUpdatedState(followHeroCamera)
+    val latestTrackingHero by rememberUpdatedState(trackingHero)
     val latestHero by rememberUpdatedState(hero)
-    val latestOverviewTarget by rememberUpdatedState(overviewTarget)
+    val latestOverviewTarget by rememberUpdatedState(effectiveOverviewTarget)
     val latestCamYaw by rememberUpdatedState(camYawRad)
     val latestOnTap by rememberUpdatedState(onTapBattlefield)
 
@@ -673,7 +684,7 @@ fun BattleScreen(
                     factory = { ctx ->
                         BattleGLSurfaceView(ctx).also { view ->
                             view.renderer.onFirstFrameRendered = {
-                                view.postDelayed({ battleViewReady.value = true }, 16L)
+                                view.post { battleViewReady.value = true }
                             }
                             glSurfaceRef = view
                         }
@@ -683,22 +694,23 @@ fun BattleScreen(
                             battle = battle,
                             followHero = followHeroCamera,
                             userZoom = userZoom,
-                            overviewTargetX = overviewTarget.x,
-                            overviewTargetZ = overviewTarget.y,
-                            camYawRad = camYawRad
+                            overviewTargetX = effectiveOverviewTarget.x,
+                            overviewTargetZ = effectiveOverviewTarget.y,
+                            camYawRad = camYawRad,
+                            followHeroTarget = trackingHero
                         )
                         glView.updatePowerState(
                             pausedOrDeploy = battle.isPaused || battle.isDeploymentPhase,
                             followHero = followHeroCamera,
                             zoom = userZoom,
-                            targetX = overviewTarget.x,
-                            targetZ = overviewTarget.y,
+                            targetX = effectiveOverviewTarget.x,
+                            targetZ = effectiveOverviewTarget.y,
                             yawRad = camYawRad
                         )
                     },
                     onRelease = { glView ->
                         glView.renderer.onFirstFrameRendered = null
-                        glView.onPause()
+                        glView.shutdown()
                     },
                     modifier = Modifier.fillMaxSize()
                 )
@@ -737,17 +749,26 @@ fun BattleScreen(
                                         }
                                         if (!latestFollowHero) {
                                             val pan = event.calculatePan()
-                                            val panScale = 1.05f / latestUserZoom.coerceIn(0.42f, 2.4f)
-                                            val sx = -pan.x * panScale
-                                            val sz = -pan.y * panScale
-                                            val yaw = latestCamYaw
-                                            val rx = sx * cos(yaw) + sz * sin(yaw)
-                                            val rz = -sx * sin(yaw) + sz * cos(yaw)
-                                            val curB = latestBattle
-                                            overviewTarget = Offset(
-                                                (overviewTarget.x + rx).coerceIn(0f, curB.arenaWidth),
-                                                (overviewTarget.y + rz).coerceIn(0f, curB.arenaHeight)
-                                            )
+                                            if (pan != Offset.Zero) {
+                                                if (latestTrackingHero) {
+                                                    val curHero = latestHero
+                                                    if (curHero != null) {
+                                                        overviewTarget = Offset(curHero.x, curHero.y)
+                                                    }
+                                                    trackHeroInIsometric = false
+                                                }
+                                                val panScale = 1.05f / latestUserZoom.coerceIn(0.42f, 2.4f)
+                                                val sx = -pan.x * panScale
+                                                val sz = -pan.y * panScale
+                                                val yaw = latestCamYaw
+                                                val rx = sx * cos(yaw) + sz * sin(yaw)
+                                                val rz = -sx * sin(yaw) + sz * cos(yaw)
+                                                val curB = latestBattle
+                                                overviewTarget = Offset(
+                                                    (overviewTarget.x + rx).coerceIn(0f, curB.arenaWidth),
+                                                    (overviewTarget.y + rz).coerceIn(0f, curB.arenaHeight)
+                                                )
+                                            }
                                         }
                                         event.changes.forEach { it.consume() }
                                     } else {
@@ -761,6 +782,13 @@ fun BattleScreen(
                                             if (latestFollowHero) {
                                                 camYawRad -= delta.x * 0.0055f
                                             } else {
+                                                if (latestTrackingHero) {
+                                                    val curHero = latestHero
+                                                    if (curHero != null) {
+                                                        overviewTarget = Offset(curHero.x, curHero.y)
+                                                    }
+                                                    trackHeroInIsometric = false
+                                                }
                                                 val panScale = 1.05f / latestUserZoom.coerceIn(0.38f, 2.4f)
                                                 val sx = -delta.x * panScale
                                                 val sz = -delta.y * panScale
@@ -835,8 +863,8 @@ fun BattleScreen(
                         heroX = hero?.x ?: (battle.arenaWidth * 0.5f),
                         heroZ = hero?.y ?: (battle.arenaHeight * 0.5f),
                         userZoom = userZoom,
-                        overviewTargetX = overviewTarget.x,
-                        overviewTargetZ = overviewTarget.y,
+                        overviewTargetX = effectiveOverviewTarget.x,
+                        overviewTargetZ = effectiveOverviewTarget.y,
                         camYawRad = camYawRad,
                         shakeOffsetX = shakeX,
                         shakeOffsetY = shakeY,
@@ -974,22 +1002,30 @@ fun BattleScreen(
                             horizontalArrangement = Arrangement.spacedBy(0.dp)
                         ) {
                             Text(
-                                text = if (followHeroCamera) "Arena cam" else "Isometric",
+                                text = when {
+                                    followHeroCamera -> "Arena cam"
+                                    trackHeroInIsometric -> "Follow"
+                                    else -> "Free"
+                                },
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (followHeroCamera) PaleGold else FrostCyan,
+                                color = if (followHeroCamera || trackHeroInIsometric) PaleGold else FrostCyan,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
                                     .clickable {
                                         SoundManager.playUiClick()
                                         if (!followHeroCamera) {
-                                            camYawRad = (PI / 4.0).toFloat()
-                                            userZoom = 1.0f
                                             val curHero = hero
-                                            overviewTarget = if (curHero != null) {
-                                                Offset(curHero.x, curHero.y)
+                                            if (!trackHeroInIsometric) {
+                                                trackHeroInIsometric = true
+                                                if (curHero != null) {
+                                                    overviewTarget = Offset(curHero.x, curHero.y)
+                                                }
                                             } else {
-                                                Offset(battle.arenaWidth * 0.5f, battle.arenaHeight * 0.5f)
+                                                if (curHero != null) {
+                                                    overviewTarget = Offset(curHero.x, curHero.y)
+                                                }
+                                                trackHeroInIsometric = false
                                             }
                                         } else {
                                             val f = hero?.facingAngle ?: 0f
@@ -1141,6 +1177,7 @@ fun BattleScreen(
                             OutlinedButton(
                                 onClick = {
                                     SoundManager.playUiClick()
+                                    trackHeroInIsometric = true
                                     onSkipDeployment()
                                 },
                                 modifier = Modifier.testTag("skip_deployment_button"),
@@ -1152,6 +1189,7 @@ fun BattleScreen(
                             Button(
                                 onClick = {
                                     SoundManager.playWarHorn()
+                                    trackHeroInIsometric = true
                                     onBeginBattle()
                                 },
                                 modifier = Modifier.testTag("begin_battle_button"),
@@ -1180,6 +1218,9 @@ fun BattleScreen(
                     ) {
                         VirtualJoystick(
                             onMove = { jx, jy ->
+                                if (!followHeroCamera && !battle.isDeploymentPhase && hypot(jx, jy) > 0.08f) {
+                                    trackHeroInIsometric = true
+                                }
                                 val yaw = latestCamYaw
                                 val wx = jx * cos(yaw) + jy * sin(yaw)
                                 val wy = -jx * sin(yaw) + jy * cos(yaw)

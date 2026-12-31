@@ -21,10 +21,10 @@ import kotlin.math.*
 class BattlefieldPersistence {
 
     companion object {
-        const val TEX_SIZE = 512
+        const val TEX_SIZE = 128
         const val MAX_STUCK_ARROWS = 300
         const val MAX_PERSISTENT_CORPSES = 144
-        private const val UPLOAD_INTERVAL_SEC = 0.085f
+        private const val UPLOAD_INTERVAL_SEC = 0.25f
     }
 
     class StuckArrow(

@@ -27,7 +27,8 @@ data class BattleRenderSnapshot(
     val userZoom: Float,
     val overviewTargetX: Float,
     val overviewTargetZ: Float,
-    val camYawRad: Float
+    val camYawRad: Float,
+    val followHeroTarget: Boolean = false
 )
 
 class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer {
@@ -81,9 +82,9 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
     private var lastTerrainH: Int = -1
     private var cachedObstaclesRef: List<BattleObstacle>? = null
     private var cachedObstacleHeights = FloatArray(0)
-    private val grassScatterData = FloatArray(2800 * 4)
+    private val grassScatterData = FloatArray(1200 * 4)
     private var grassScatterCount = 0
-    private val rockScatterData = FloatArray(360 * 5)
+    private val rockScatterData = FloatArray(180 * 5)
     private var rockScatterCount = 0
 
     // Reusable per-frame instance batches (weapons, shields, projectiles, structures, props & flora)
@@ -294,7 +295,7 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
             }
             1 -> {
                 if (battleForTerrain == null) return
-                texBank = PbrMaterialBank(appContext, deferredUpload = false)
+                texBank = PbrMaterialBank(appContext, deferredUpload = true)
                 meshes = MedievalModelLibrary(appContext, deferredUpload = true)
                 skinnedBank = SkinnedModelBank(appContext)
                 rebuildTerrainAndScatter(battleForTerrain)
@@ -306,7 +307,9 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
                 initStage = 2
             }
             2 -> {
-                if (meshes?.uploadNextBatch(maxMeshes = 28, maxBudgetNs = 14_000_000L) != false) {
+                val bankDone = texBank?.uploadNextStage() != false
+                val meshDone = meshes?.uploadNextBatch(maxMeshes = 40, maxBudgetNs = 16_000_000L) != false
+                if (bankDone && meshDone) {
                     initStage = 3
                     glInitialized = true
                 }
@@ -399,6 +402,10 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
         val shakeX = if (shakeAmp > 0f) (Random.nextFloat() * 2f - 1f) * shakeAmp else 0f
         val shakeY = if (shakeAmp > 0f) (Random.nextFloat() * 2f - 1f) * shakeAmp else 0f
 
+        val trackHero = (snap.followHero || snap.followHeroTarget) && hero != null
+        val focusX = if (trackHero && hero != null) hero.x else snap.overviewTargetX
+        val focusZ = if (trackHero && hero != null) hero.y else snap.overviewTargetZ
+
         WorldMath.buildBattleCameraMatrices(
             battleType = battle.battleType,
             arenaW = battle.arenaWidth,
@@ -407,8 +414,8 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
             heroX = hero?.x ?: (battle.arenaWidth * 0.5f),
             heroZ = hero?.y ?: (battle.arenaHeight * 0.5f),
             userZoom = snap.userZoom,
-            overviewTargetX = snap.overviewTargetX,
-            overviewTargetZ = snap.overviewTargetZ,
+            overviewTargetX = focusX,
+            overviewTargetZ = focusZ,
             camYawRad = snap.camYawRad,
             shakeOffsetX = shakeX,
             shakeOffsetY = shakeY,
@@ -423,8 +430,6 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
         )
         WorldMath.extractFrustumPlanes(vpMat, frustumPlanes)
 
-        val focusX = if (snap.followHero && hero != null) hero.x else snap.overviewTargetX
-        val focusZ = if (snap.followHero && hero != null) hero.y else snap.overviewTargetZ
         val focusY = WorldMath.battleTerrainHeight(battle.battleType, focusX, focusZ, battle.arenaWidth, battle.arenaHeight, battle.biome, battle.terrainSeed)
         val shadowRadius = if (snap.followHero) 102f else (162f / snap.userZoom.coerceIn(0.38f, 2.4f)).coerceIn(72f, 255f)
         val animTimeSec = if (battle.isPaused) battle.elapsedSeconds else timeSec
@@ -828,7 +833,7 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
         ptLightCount = 0
         curFocusX = focusX
         curFocusZ = focusZ
-        skinnedBank?.beginFrame(maxUploads = 6)
+        skinnedBank?.beginFrame(maxUploads = 2)
 
         val w = battle.arenaWidth
         val h = battle.arenaHeight
@@ -856,12 +861,10 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
                         } else {
                             treeOakBatch.add(obs.x, gy - 0.5f, obs.y, yawRad = rot, sx = sc, sy = sc, sz = sc, windPhase = obs.y * 0.05f, alphaFlag = 1f)
                         }
-                        smokeBatch.add(obs.x, gy + 0.25f, obs.y, yawRad = rot, sx = sc * 4.4f, sy = 1f, sz = sc * 4.4f, rimGlow = -1.0f, alphaFlag = 0.40f)
                         if (idx % 2 == 0) {
                             val sx = obs.x + cos(rot + 1.2f) * 9f
                             val sz = obs.y + sin(rot + 1.2f) * 9f
-                            val sy = WorldMath.battleTerrainHeight(battle.battleType, sx, sz, w, h, battle.biome, battle.terrainSeed)
-                            propShrubBatch.add(sx, sy - 0.15f, sz, yawRad = rot * 1.7f, sx = 3.2f, sy = 3.0f, sz = 3.2f, windPhase = sx * 0.06f)
+                            propShrubBatch.add(sx, gy - 0.15f, sz, yawRad = rot * 1.7f, sx = 3.2f, sy = 3.0f, sz = 3.2f, windPhase = sx * 0.06f)
                         }
                     }
                 }
@@ -869,12 +872,10 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
                     if (WorldMath.isSphereInFrustum(frustumPlanes, obs.x, gy + 5f, obs.y, 16f)) {
                         val sc = (obs.radius / 7.5f).coerceIn(2.8f, 6.2f)
                         rockBatch.add(obs.x, gy - 0.4f, obs.y, yawRad = obs.x * 0.2f, sx = sc * 1.2f, sy = sc * 0.85f, sz = sc)
-                        smokeBatch.add(obs.x, gy + 0.22f, obs.y, yawRad = obs.x * 0.2f, sx = sc * 2.8f, sy = 1f, sz = sc * 2.4f, rimGlow = -1.0f, alphaFlag = 0.36f)
                         if (idx % 3 == 0) {
                             val sx = obs.x - 6f
                             val sz = obs.y + 5f
-                            val sy = WorldMath.battleTerrainHeight(battle.battleType, sx, sz, w, h, battle.biome, battle.terrainSeed)
-                            propShrubBatch.add(sx, sy - 0.15f, sz, yawRad = obs.x * 0.4f, sx = 2.6f, sy = 2.4f, sz = 2.6f, windPhase = sx * 0.06f)
+                            propShrubBatch.add(sx, gy - 0.15f, sz, yawRad = obs.x * 0.4f, sx = 2.6f, sy = 2.4f, sz = 2.6f, windPhase = sx * 0.06f)
                         }
                     }
                 }
@@ -1169,7 +1170,6 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
                         propHayBatch.add(campX + side * 24f, campY, campZ + 4f, yawRad = 0.5f, sx = 4.0f, sy = 4.0f, sz = 4.0f)
                         troughBatch.add(campX - side * 26f, campY, campZ - 4f, yawRad = side * 0.35f, sx = 5.2f, sy = 5.2f, sz = 5.2f)
                         propFenceBatch.add(campX - side * 22f, campY, campZ - 26f, yawRad = side * 0.35f, sx = 4.8f, sy = 4.4f, sz = 4.4f)
-                        smokeBatch.add(campX - side * 18f, campY + 0.24f, campZ + 8f, yawRad = side * 0.45f, sx = 24f, sy = 1f, sz = 16f, rimGlow = -1.0f, alphaFlag = 0.46f)
                         addSmokeColumn(campX + side * 14f, campY + 3f, campZ + 12f, timeSec + side * 0.7f, scale = 11.5f, fiery = true)
                     }
                 }
@@ -1285,8 +1285,7 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
                         val bx = cx + cos(ang) * (rx - 14f)
                         val bz = cz + sin(ang) * (rz - 14f)
                         propCampfireBatch.add(bx, py, bz, sx = 3.4f, sy = 3.4f, sz = 3.4f)
-                        smokeBatch.add(bx, py + 0.24f, bz, yawRad = 0f, sx = 13f, sy = 1f, sz = 13f, rimGlow = -1.0f, alphaFlag = 0.44f)
-                        addSmokeColumn(bx, py + 2.5f, bz, timeSec + i * 0.7f, scale = 10.0f, fiery = true, groundGlow = true)
+                        addSmokeColumn(bx, py + 2.5f, bz, timeSec + i * 0.7f, scale = 10.0f, fiery = true, groundGlow = false)
                     }
                     val ix = cx + cos(ang + 0.10f) * (rx - 19f)
                     val iz = cz + sin(ang + 0.10f) * (rz - 19f)
@@ -1296,7 +1295,6 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
                         2 -> propHayBatch.add(ix, py, iz, yawRad = faceYaw, sx = 4.0f, sy = 3.8f, sz = 4.0f)
                         else -> propPalisadeBatch.add(ix, py - 0.3f, iz, yawRad = faceYaw, sx = 3.8f, sy = 3.6f, sz = 3.8f)
                     }
-                    smokeBatch.add(ix, py + 0.24f, iz, yawRad = faceYaw, sx = 10f, sy = 1f, sz = 10f, rimGlow = -1.0f, alphaFlag = 0.38f)
                 }
             }
         } else {
@@ -1365,9 +1363,7 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
                     troughBatch.add(supX + 24f, supY, supZ - 4f, yawRad = cYaw + 0.3f, sx = 5.4f, sy = 5.4f, sz = 5.4f)
                     propFenceBatch.add(supX - 24f, supY, supZ - 18f, yawRad = cYaw + 0.42f, sx = 4.8f, sy = 4.4f, sz = 4.4f)
                     propCampfireBatch.add(supX + 4f, supY, supZ + 18f, sx = 3.8f, sy = 3.8f, sz = 3.8f)
-                    smokeBatch.add(supX - 18f, supY + 0.24f, supZ + 6f, yawRad = cYaw, sx = 24f, sy = 1f, sz = 16f, rimGlow = -1.0f, alphaFlag = 0.46f)
-                    smokeBatch.add(supX + 16f, supY + 0.24f, supZ + 8f, yawRad = 0.5f, sx = 12f, sy = 1f, sz = 12f, rimGlow = -1.0f, alphaFlag = 0.40f)
-                    addSmokeColumn(supX + 4f, supY + 2.5f, supZ + 18f, timeSec + ci * 1.4f, scale = 12.5f, fiery = true, groundGlow = true)
+                    addSmokeColumn(supX + 4f, supY + 2.5f, supZ + 18f, timeSec + ci * 1.4f, scale = 12.5f, fiery = true, groundGlow = false)
                     propCampfireBatch.add(supX - 16f, supY, supZ + 24f, sx = 3.0f, sy = 3.0f, sz = 3.0f)
                     addSmokeColumn(supX - 16f, supY + 2.0f, supZ + 24f, timeSec + ci * 2.1f + 0.7f, scale = 8.5f, fiery = true, groundGlow = true)
                     if (!isDesert && ci == 0) {
@@ -1423,10 +1419,10 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
                 )
             }
         }
-        // Optimized foreground meadow grass around active camera focus
-        if (battle.battleType != BattleType.TOURNAMENT && battle.biome != BattleBiome.DESERT) {
-            val step = if (followHero) 8.4f else 13.0f
-            val gridSpan = 7
+        // Close-up foreground meadow grass only in Arena cam (isometric relies on zero-cost pre-baked scatter)
+        if (followHero && battle.battleType != BattleType.TOURNAMENT && battle.biome != BattleBiome.DESERT) {
+            val step = 11.5f
+            val gridSpan = 3
             val baseCx = floor(focusX / step).toInt()
             val baseCz = floor(focusZ / step).toInt()
             for (dzCell in -gridSpan..gridSpan) {
@@ -1573,7 +1569,7 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
                 isSiegeMap
             )
         if (hasRain) {
-            val rainCount = if (followHero) 420 else 320
+            val rainCount = if (followHero) 96 else 64
             val camDirYaw = atan2(camPos[0] - focusX, camPos[2] - focusZ)
             val rainBaseY = if (followHero) {
                 camPos[1] + 58f
@@ -1602,15 +1598,16 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
             }
         }
 
-        // Biome-authentic atmosphere: dual-layer snow flurries, desert wind-swept sand wisps, falling leaves, pollen & siege embers
+        // Biome-authentic atmosphere (lightweight count, single focus terrain height sample per frame)
         run {
             val isSnow = battle.biome == BattleBiome.SNOW_TUNDRA
             val isDesert = battle.biome == BattleBiome.DESERT
             val isForest = battle.biome == BattleBiome.FOREST || battle.biome == BattleBiome.HIGHLANDS
+            val baseMoteY = WorldMath.battleTerrainHeight(battle.battleType, focusX, focusZ, w, h, battle.biome, battle.terrainSeed)
             val moteCount = when {
-                isSnow -> if (followHero) 300 else 240
-                isDesert -> if (followHero) 240 else 190
-                else -> if (followHero) 210 else 160
+                isSnow -> if (followHero) 56 else 44
+                isDesert -> if (followHero) 48 else 36
+                else -> if (followHero) 36 else 28
             }
             for (mIdx in 0 until moteCount) {
                 val seed = mIdx * 2.39996f
@@ -1637,7 +1634,6 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
                 }
                 val mx = focusX + (if (isSandWisp) windAdvance else sin(seed * 7.3f) * layerSpread) + sin(drift * (if (isSnow) 0.95f else 0.7f)) * (if (isSnow) (if (isNear) 38f else 24f) else 32f)
                 val mz = focusZ + cos(seed * 11.1f) * layerSpread + cos(drift * 0.5f) * (if (isSandWisp) 18f else 28f)
-                val mgy = WorldMath.battleTerrainHeight(battle.battleType, mx, mz, w, h, battle.biome, battle.terrainSeed)
                 val rise = when {
                     isSnow -> {
                         val fallSpeed = if (isNear) 0.23f else 0.12f
@@ -1648,7 +1644,7 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
                     isSandWisp -> 1.8f + ((sin(drift * 0.85f + seed) * 0.5f + 0.5f) * (if (isNear) 12f else 24f))
                     else -> 3.5f + ((timeSec * 0.13f + mIdx * 0.19f) % 1f) * (if (followHero) 44f else 64f)
                 }
-                val my = mgy + rise
+                val my = baseMoteY + rise
                 if (!WorldMath.isSphereInFrustum(frustumPlanes, mx, my, mz, if (isSandWisp) 18f else 8f)) continue
                 val mScaleX = when {
                     isSnow -> (if (isNear) 2.25f else 1.25f) + (mIdx % 3) * 0.48f
@@ -1791,32 +1787,13 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
     ) {
         val flicker = 0.88f + 0.12f * sin(timeSec * 9.5f + x * 0.13f) + 0.07f * cos(timeSec * 16.3f + z * 0.17f)
         if (fiery) {
-            considerPointLight(
-                x = x, y = baseY + scale * 0.45f, z = z,
-                radius = (scale * 9.2f).coerceIn(58f, 165f),
-                r = 1.0f, g = 0.50f, b = 0.14f,
-                intensity = (0.78f + (scale / 16f).coerceIn(0f, 0.90f)) * flicker
-            )
-            // Soft flickering firelight pool painting amber-gold illumination onto sand, stone & grass beneath the fire
-            if (groundGlow) {
-                val poolScale = scale * (2.65f * flicker)
-                smokeBatch.add(
-                    x, baseY - 1.9f, z,
-                    yawRad = 0f,
-                    sx = poolScale, sy = 1f, sz = poolScale,
-                    tintR = 1.0f, tintG = 0.54f, tintB = 0.14f, tintBlend = 1f,
-                    rimGlow = -4.0f,
-                    windPhase = 3f,
-                    alphaFlag = 0.46f * flicker
-                )
-            }
-            // Layered procedural flickering teardrop flames anchored cleanly inside the brazier/hearth
-            for (fl in 0 until 3) {
-                val fYaw = fl * 1.047f + sin(timeSec * 0.9f + fl) * 0.18f
-                val fOffX = if (fl == 0) 0f else cos(fl * 2.2f + x) * scale * 0.14f
-                val fOffZ = if (fl == 0) 0f else sin(fl * 2.2f + z) * scale * 0.14f
-                val fH = scale * (if (fl == 0) 1.55f else 1.18f) * flicker
-                val fW = scale * (if (fl == 0) 1.12f else 0.92f) * flicker
+            // Lightweight flame quads (unused point lights & groundGlow skipped in matte shader)
+            for (fl in 0 until 2) {
+                val fYaw = fl * 1.57f + sin(timeSec * 0.9f + fl) * 0.18f
+                val fOffX = if (fl == 0) 0f else cos(fl * 2.2f + x) * scale * 0.12f
+                val fOffZ = if (fl == 0) 0f else sin(fl * 2.2f + z) * scale * 0.12f
+                val fH = scale * (if (fl == 0) 1.50f else 1.15f) * flicker
+                val fW = scale * (if (fl == 0) 1.08f else 0.88f) * flicker
                 smokeBatch.add(
                     x + fOffX, baseY + fH * 0.42f, z + fOffZ,
                     yawRad = fYaw,
@@ -1827,25 +1804,24 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
                     alphaFlag = (fl * 0.31f + x * 0.05f) % 1.0f
                 )
             }
-            // Rising pinpoint incandescent sparks with soft golden bloom halos
-            for (em in 0 until 4) {
-                val cycle = (timeSec * (0.48f + em * 0.07f) + em * 0.25f) % 1.0f
-                val ey = baseY + scale * 0.45f + cycle * scale * 2.95f
-                val ex = x + sin(timeSec * 1.85f + em * 1.7f) * scale * 0.36f + cycle * scale * 0.48f
-                val ez = z + cos(timeSec * 1.45f + em * 1.3f) * scale * 0.28f
+            for (em in 0 until 2) {
+                val cycle = (timeSec * (0.48f + em * 0.11f) + em * 0.5f) % 1.0f
+                val ey = baseY + scale * 0.45f + cycle * scale * 2.75f
+                val ex = x + sin(timeSec * 1.85f + em * 1.7f) * scale * 0.34f + cycle * scale * 0.44f
+                val ez = z + cos(timeSec * 1.45f + em * 1.3f) * scale * 0.26f
                 val es = scale * (0.20f + (em and 1) * 0.08f)
                 smokeBatch.add(
                     ex, ey, ez,
                     yawRad = 0f,
                     sx = es, sy = es, sz = es,
                     tintR = 1.0f, tintG = 0.62f, tintB = 0.14f, tintBlend = 1f,
-                    rimGlow = 2.6f * flicker,
+                    rimGlow = 2.4f * flicker,
                     windPhase = 6f,
-                    alphaFlag = cycle * 0.82f
+                    alphaFlag = cycle * 0.80f
                 )
             }
         }
-        val smokeCount = if (fiery) 4 else 6
+        val smokeCount = if (fiery) 2 else 3
         for (p in 0 until smokeCount) {
             val cycle = ((timeSec * 0.24f + p * (1f / smokeCount)) % 1.0f)
             val py = baseY + (if (fiery) scale * 0.65f else 0f) + cycle * scale * 2.45f
@@ -1986,34 +1962,6 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
 
         var gallopRoll = 0f
         val mountedActive = u.isMounted && u.alive
-
-        // Grounded Contact Shadow Disc + AoE2:DE Team / Selection / Hero Ground Rings (culled relative to camera focus)
-        val cdx = u.x - focusX
-        val cdz = u.y - focusZ
-        val cullSq = if (followHero) 460f * 460f else 900f * 900f
-        if (cdx * cdx + cdz * cdz < cullSq) {
-            val shRx = when {
-                !u.alive -> scale * 1.18f
-                mountedActive -> scale * 1.48f
-                else -> scale * 0.86f
-            }
-            val shRz = when {
-                !u.alive -> scale * 0.90f
-                mountedActive -> scale * 0.94f
-                else -> scale * 0.86f
-            }
-            smokeBatch.add(
-                u.x, gy + 0.24f, u.y,
-                yawRad = modelYaw,
-                sx = shRx, sy = 1f, sz = shRz,
-                rimGlow = -1.0f,
-                alphaFlag = when {
-                    !u.alive -> 0.52f
-                    mountedActive -> 0.62f
-                    else -> 0.54f
-                }
-            )
-        }
 
         // 1) Rigged Warhorse / Steed (stays collapsed on battlefield when rider falls!)
         if (u.isMounted) {
@@ -2502,8 +2450,8 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
 
         val w = battle.arenaWidth
         val h = battle.arenaHeight
-        val cols = 272
-        val rows = 192
+        val cols = 144
+        val rows = 96
         val dx = w / cols
         val dz = h / rows
 
@@ -2690,7 +2638,7 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
         rockScatterCount = 0
         if (!isArena) {
             val rng = Random(4201 + battle.battleType.ordinal * 31 + battle.terrainSeed)
-            for (i in 0 until 2800) {
+            for (i in 0 until 1200) {
                 val gx = 40f + rng.nextFloat() * (w - 80f)
                 val gz = 40f + rng.nextFloat() * (h - 80f)
                 if (isSiege && gz < wallZ + 12f) continue
@@ -2706,7 +2654,7 @@ class Battle3DRenderer(private val appContext: Context) : GLSurfaceView.Renderer
                 grassScatterCount++
             }
             val baseRng = (battle.battleType.ordinal * 31 + battle.terrainSeed) and 0xFFFF
-            for (sIdx in 0 until 360) {
+            for (sIdx in 0 until 180) {
                 val hSeed = ((sIdx + 17) * 73856093) xor (baseRng * 19349663)
                 val sx = 45f + ((hSeed and 0xFFF) / 4095f) * (w - 90f)
                 val sz = 45f + (((hSeed ushr 12) and 0xFFF) / 4095f) * (h - 90f)

@@ -204,14 +204,16 @@ class CampaignMap3DRenderer(private val appContext: Context) : GLSurfaceView.Ren
                 initStage = 1
             }
             1 -> {
-                texBank = PbrMaterialBank(appContext, deferredUpload = false)
+                texBank = PbrMaterialBank(appContext, deferredUpload = true)
                 meshes = MedievalModelLibrary(appContext, deferredUpload = true)
                 skinnedBank = SkinnedModelBank(appContext)
                 uploadCachedCampaignTerrain()
                 initStage = 2
             }
             2 -> {
-                if (meshes?.uploadNextBatch(maxMeshes = 28, maxBudgetNs = 14_000_000L) != false) {
+                val bankDone = texBank?.uploadNextStage() != false
+                val meshDone = meshes?.uploadNextBatch(maxMeshes = 40, maxBudgetNs = 16_000_000L) != false
+                if (bankDone && meshDone) {
                     initStage = 3
                     glInitialized = true
                 }
@@ -757,16 +759,7 @@ class CampaignMap3DRenderer(private val appContext: Context) : GLSurfaceView.Ren
                     val sc = 25.5f
                     val yaw = (s.x * 0.05f) % 6.28f
                     townBatch.add(s.x, gy - 0.5f, s.y, yawRad = yaw, sx = sc, sy = sc * 0.92f, sz = sc, tintR = fr, tintG = fg, tintB = fb, tintBlend = 0.14f)
-                    smokeBatch.add(s.x, gy + 0.35f, s.y, yawRad = yaw, sx = 54f, sy = 1f, sz = 54f, rimGlow = -1.0f, alphaFlag = 0.42f)
                     addCampaignSmoke(s.x + 8f, gy + 16f, s.y - 6f, timeSec + s.x * 0.02f, scale = 9.5f, nightGlow = nightGlow)
-                    if (nightGlow > 0.05f) {
-                        val pulse = 0.85f + 0.15f * sin(timeSec * 3.8f + s.x)
-                        smokeBatch.add(s.x + cos(yaw) * 14f, gy + 9.5f, s.y + sin(yaw) * 14f, yawRad = 0f, sx = 18f * pulse, sy = 18f * pulse, sz = 18f * pulse, tintR = 1.0f, tintG = 0.68f, tintB = 0.24f, tintBlend = 1f, rimGlow = 2.1f * nightGlow, windPhase = 6f, alphaFlag = 0.24f)
-                        smokeBatch.add(s.x - cos(yaw) * 12f, gy + 12f, s.y - sin(yaw) * 12f, yawRad = 0f, sx = 14f * pulse, sy = 14f * pulse, sz = 14f * pulse, tintR = 1.0f, tintG = 0.62f, tintB = 0.20f, tintBlend = 1f, rimGlow = 1.8f * nightGlow, windPhase = 6f, alphaFlag = 0.30f)
-                        // Soft flickering warm hearth glow pool washing across the town square
-                        smokeBatch.add(s.x, gy + 0.52f, s.y, yawRad = 0f, sx = 46f * pulse, sy = 1f, sz = 46f * pulse, tintR = 1.0f, tintG = 0.62f, tintB = 0.20f, tintBlend = 1f, rimGlow = -4.0f, windPhase = 3f, alphaFlag = 0.42f * nightGlow)
-                        considerPointLight(s.x, gy + 14f, s.y, 140f, 1.0f, 0.58f, 0.20f, 1.35f * nightGlow * pulse)
-                    }
                     propCartBatch.add(s.x + cos(yaw + 0.8f) * 30f, gy, s.y + sin(yaw + 0.8f) * 30f, yawRad = yaw + 0.4f, sx = 3.1f, sy = 3.1f, sz = 3.1f)
                     propShrubBatch.add(s.x + cos(yaw - 0.9f) * 29f, gy - 0.1f, s.y + sin(yaw - 0.9f) * 29f, yawRad = yaw, sx = 3.0f, sy = 2.7f, sz = 3.0f, windPhase = s.x * 0.04f)
                     propShrubBatch.add(s.x + cos(yaw + 2.4f) * 31f, gy - 0.1f, s.y + sin(yaw + 2.4f) * 31f, yawRad = yaw + 1.2f, sx = 2.6f, sy = 2.4f, sz = 2.6f, windPhase = s.y * 0.04f)
@@ -777,13 +770,6 @@ class CampaignMap3DRenderer(private val appContext: Context) : GLSurfaceView.Ren
                         val wz = s.y + sin(a) * 38f
                         if (WorldMath.campaignGroundBedHeight(wx, wz) <= 0.35f) {
                             dockBatch.add(wx, 0.8f, wz, yawRad = -a, sx = 3.2f, sy = 2.6f, sz = 3.0f)
-                            if (nightGlow > 0.05f) {
-                                val shimmer = 0.82f + 0.18f * sin(timeSec * 4.6f + wx)
-                                smokeBatch.add(wx, 4.4f, wz, yawRad = 0f, sx = 10.5f * shimmer, sy = 10.5f * shimmer, sz = 10.5f * shimmer, tintR = 1.0f, tintG = 0.72f, tintB = 0.30f, tintBlend = 1f, rimGlow = 2.3f * nightGlow, windPhase = 6f, alphaFlag = 0.22f)
-                                // Soft shimmering lantern reflection pool on the harbor water below the pier
-                                smokeBatch.add(wx, 0.52f, wz, yawRad = 0f, sx = 24f * shimmer, sy = 1f, sz = 24f * shimmer, tintR = 1.0f, tintG = 0.64f, tintB = 0.22f, tintBlend = 1f, rimGlow = -4.0f, windPhase = 3f, alphaFlag = 0.48f * nightGlow)
-                                considerPointLight(wx, 5.2f, wz, 82f, 1.0f, 0.62f, 0.24f, 0.95f * nightGlow * shimmer)
-                            }
                             break
                         }
                     }
@@ -795,14 +781,7 @@ class CampaignMap3DRenderer(private val appContext: Context) : GLSurfaceView.Ren
                     val sc = 18.8f
                     val yaw = (s.y * 0.05f) % 6.28f
                     castleBatch.add(s.x, gy - 0.4f, s.y, yawRad = yaw, sx = sc, sy = sc * 0.95f, sz = sc, tintR = fr, tintG = fg, tintB = fb, tintBlend = 0.14f)
-                    smokeBatch.add(s.x, gy + 0.35f, s.y, yawRad = yaw, sx = 40f, sy = 1f, sz = 40f, rimGlow = -1.0f, alphaFlag = 0.42f)
                     addCampaignSmoke(s.x - 5f, gy + 15f, s.y + 4f, timeSec + s.y * 0.03f, scale = 7.8f, nightGlow = nightGlow)
-                    if (nightGlow > 0.05f) {
-                        val pulse = 0.86f + 0.14f * sin(timeSec * 4.2f + s.y)
-                        smokeBatch.add(s.x, gy + 13f, s.y, yawRad = 0f, sx = 16f * pulse, sy = 16f * pulse, sz = 16f * pulse, tintR = 1.0f, tintG = 0.60f, tintB = 0.22f, tintBlend = 1f, rimGlow = 2.0f * nightGlow, windPhase = 6f, alphaFlag = 0.26f)
-                        smokeBatch.add(s.x, gy + 0.50f, s.y, yawRad = 0f, sx = 34f * pulse, sy = 1f, sz = 34f * pulse, tintR = 1.0f, tintG = 0.60f, tintB = 0.20f, tintBlend = 1f, rimGlow = -4.0f, windPhase = 3f, alphaFlag = 0.38f * nightGlow)
-                        considerPointLight(s.x, gy + 12f, s.y, 110f, 1.0f, 0.54f, 0.18f, 1.15f * nightGlow * pulse)
-                    }
                     propShrubBatch.add(s.x + cos(yaw + 1.1f) * 23f, gy - 0.1f, s.y + sin(yaw + 1.1f) * 23f, yawRad = yaw, sx = 2.8f, sy = 2.5f, sz = 2.8f, windPhase = s.y * 0.04f)
                     if (snap.showTerritoryOverlay) {
                         bannerBatch.add(s.x, gy + 48f, s.y, yawRad = sin(timeSec * 1.8f + s.y) * 0.14f, sx = 6.8f, sy = 6.8f, sz = 6.8f, tintR = fr, tintG = fg, tintB = fb, tintBlend = 0.90f, windPhase = -1f - (kotlin.math.abs(s.y * 0.05f) % 6.28f))
@@ -812,14 +791,7 @@ class CampaignMap3DRenderer(private val appContext: Context) : GLSurfaceView.Ren
                     val sc = 13.2f
                     val yaw = (s.x * 0.08f) % 6.28f
                     villageBatch.add(s.x, gy - 0.2f, s.y, yawRad = yaw, sx = sc, sy = sc, sz = sc)
-                    smokeBatch.add(s.x, gy + 0.32f, s.y, yawRad = yaw, sx = 28f, sy = 1f, sz = 28f, rimGlow = -1.0f, alphaFlag = 0.38f)
                     addCampaignSmoke(s.x + 3f, gy + 7f, s.y - 2f, timeSec + s.x * 0.05f, scale = 5.4f, nightGlow = nightGlow)
-                    if (nightGlow > 0.05f) {
-                        val pulse = 0.86f + 0.14f * sin(timeSec * 3.4f + s.x)
-                        smokeBatch.add(s.x, gy + 5.2f, s.y, yawRad = 0f, sx = 10.5f * pulse, sy = 10.5f * pulse, sz = 10.5f * pulse, tintR = 1.0f, tintG = 0.66f, tintB = 0.24f, tintBlend = 1f, rimGlow = 1.7f * nightGlow, windPhase = 6f, alphaFlag = 0.28f)
-                        smokeBatch.add(s.x, gy + 0.46f, s.y, yawRad = 0f, sx = 24f * pulse, sy = 1f, sz = 24f * pulse, tintR = 1.0f, tintG = 0.62f, tintB = 0.22f, tintBlend = 1f, rimGlow = -4.0f, windPhase = 3f, alphaFlag = 0.36f * nightGlow)
-                        considerPointLight(s.x, gy + 7.5f, s.y, 76f, 1.0f, 0.58f, 0.20f, 0.82f * nightGlow * pulse)
-                    }
                     propShrubBatch.add(s.x - 15f, gy - 0.1f, s.y + 13f, yawRad = yaw, sx = 2.6f, sy = 2.4f, sz = 2.6f, windPhase = s.x * 0.05f)
                     propShrubBatch.add(s.x + 14f, gy - 0.1f, s.y - 12f, yawRad = yaw + 1.6f, sx = 2.4f, sy = 2.2f, sz = 2.4f, windPhase = s.y * 0.05f)
                 }
@@ -946,17 +918,17 @@ class CampaignMap3DRenderer(private val appContext: Context) : GLSurfaceView.Ren
             bannerBatch.add(tx, ty, tz, yawRad = timeSec * 1.4f, sx = 3.0f, sy = 3.4f, sz = 3.0f, tintR = 0.90f, tintG = 0.76f, tintB = 0.30f, tintBlend = 0.92f, windPhase = -2.9f)
         }
 
-        // Drifting golden sunlit motes & soft high-altitude valley cloud wisps around the camera focus
+        // Lightweight drifting motes around camera focus (no per-frame terrain height calls)
         val isNightCamp = camp.hourOfDay < 5f || camp.hourOfDay >= 20.5f
-        for (mIdx in 0 until 24) {
+        val baseMoteY = WorldMath.campaignTerrainHeight(snap.cameraTargetX, snap.cameraTargetZ)
+        for (mIdx in 0 until 8) {
             val seed = mIdx * 2.39996f
             val drift = timeSec * 0.14f + seed
-            val mx = snap.cameraTargetX + sin(seed * 5.7f) * 290f + sin(drift * 0.6f) * 32f
-            val mz = snap.cameraTargetZ + cos(seed * 8.3f) * 290f + cos(drift * 0.45f) * 28f
-            val mgy = WorldMath.campaignTerrainHeight(mx, mz)
-            val my = mgy + 16f + ((timeSec * 0.08f + mIdx * 0.21f) % 1f) * 58f
+            val mx = snap.cameraTargetX + sin(seed * 5.7f) * 260f + sin(drift * 0.6f) * 28f
+            val mz = snap.cameraTargetZ + cos(seed * 8.3f) * 260f + cos(drift * 0.45f) * 24f
+            val my = baseMoteY + 20f + ((timeSec * 0.08f + mIdx * 0.21f) % 1f) * 48f
             if (!WorldMath.isSphereInFrustum(frustumPlanes, mx, my, mz, 18f)) continue
-            val mScale = 3.4f + (mIdx % 3) * 1.4f
+            val mScale = 3.0f + (mIdx % 3) * 1.2f
             smokeBatch.add(
                 mx, my, mz,
                 yawRad = drift,
@@ -965,28 +937,9 @@ class CampaignMap3DRenderer(private val appContext: Context) : GLSurfaceView.Ren
                 tintG = if (isNightCamp) 0.84f else 0.90f,
                 tintB = if (isNightCamp) 1.0f else 0.64f,
                 tintBlend = 1f,
-                rimGlow = if (isNightCamp) 0.45f else 0.28f,
+                rimGlow = 0f,
                 windPhase = seed,
-                alphaFlag = 0.60f + 0.28f * sin(drift * 1.9f)
-            )
-        }
-        for (cIdx in 0 until 10) {
-            val seed = cIdx * 3.17f
-            val cx = snap.cameraTargetX + sin(seed * 4.3f) * 420f + ((timeSec * 6.5f + cIdx * 90f) % 680f) - 340f
-            val cz = snap.cameraTargetZ + cos(seed * 6.1f) * 380f
-            val cy = 112f + (cIdx % 3) * 26f
-            if (!WorldMath.isSphereInFrustum(frustumPlanes, cx, cy, cz, 90f)) continue
-            val cScale = 64f + (cIdx % 3) * 22f
-            smokeBatch.add(
-                cx, cy, cz,
-                yawRad = seed + timeSec * 0.02f,
-                sx = cScale * 1.35f, sy = cScale * 0.48f, sz = cScale,
-                tintR = if (isNightCamp) 0.34f else 0.98f,
-                tintG = if (isNightCamp) 0.40f else 0.95f,
-                tintB = if (isNightCamp) 0.56f else 0.89f,
-                tintBlend = 1f,
-                windPhase = seed,
-                alphaFlag = 0.84f
+                alphaFlag = 0.50f + 0.24f * sin(drift * 1.9f)
             )
         }
 
@@ -1033,8 +986,7 @@ class CampaignMap3DRenderer(private val appContext: Context) : GLSurfaceView.Ren
             )
             hCmd.tintR = tr; hCmd.tintG = tg; hCmd.tintB = tb; hCmd.tintA = if (isLord) 0.25f else 0.15f
         }
-        // Soft grounded contact shadow + warm trailing hoof dust behind marching armies & caravans
-        smokeBatch.add(x, gy + 0.30f, z, yawRad = modelYaw, sx = scale * 1.65f, sy = 1f, sz = scale * 1.15f, rimGlow = -1.0f, alphaFlag = 0.44f)
+        // Trailing hoof dust behind marching armies & caravans (no discarded contact shadow quad)
         if (isMoving) {
             val puff = (timeSec * 2.2f + seedTime) % 1.0f
             val bx = -cos(headingRad) * (0.95f * scale + puff * 6.5f)
@@ -1088,8 +1040,8 @@ class CampaignMap3DRenderer(private val appContext: Context) : GLSurfaceView.Ren
     }
 
     private fun addCampaignSmoke(x: Float, baseY: Float, z: Float, timeSec: Float, scale: Float, nightGlow: Float = 0f) {
-        for (p in 0 until 3) {
-            val cycle = (timeSec * 0.20f + p * 0.333f) % 1.0f
+        for (p in 0 until 2) {
+            val cycle = (timeSec * 0.20f + p * 0.5f) % 1.0f
             val py = baseY + cycle * scale * 2.6f
             val px = x + sin(timeSec * 0.6f + p) * scale * 0.24f + cycle * scale * 0.7f
             val pz = z + cos(timeSec * 0.45f + p) * scale * 0.16f
@@ -1189,8 +1141,8 @@ class CampaignMap3DRenderer(private val appContext: Context) : GLSurfaceView.Ren
                 cachedTerrainData?.let { return it }
                 val w = WorldCatalog.MAP_WIDTH
                 val h = WorldCatalog.MAP_HEIGHT
-                val cols = 256
-                val rows = 176
+                val cols = 144
+                val rows = 104
                 val dx = w / cols
                 val dz = h / rows
 

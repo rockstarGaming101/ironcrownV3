@@ -463,8 +463,8 @@ object MedievalCharacterSculptor {
         val shScale = spec.shoulderScale
         val waistY = pelvisP.y + 0.10f
 
-        // 1) SCULPTED ANATOMICAL TORSO (globose chest, pectoral planes, medial keel, spine dip, trapezius slope, crevice AO)
-        mb.addLoft(rings = 16, segs = 26, matLayer = spec.torsoMat, cr = spec.torsoR, cg = spec.torsoG, cb = spec.torsoB, uScale = 2.2f, vScale = 2.4f) { t, a, out ->
+        // 1) SCULPTED ANATOMICAL TORSO (globose chest, pectoral planes, medial keel, gambeson quilting, spine dip, trapezius slope, deep crevice AO)
+        mb.addLoft(rings = 18, segs = 26, matLayer = spec.torsoMat, cr = spec.torsoR, cg = spec.torsoG, cb = spec.torsoB, uScale = 2.2f, vScale = 2.4f) { t, a, out ->
             val y = (pelvisP.y - 0.14f) + t * ((neckP.y - 0.01f) - (pelvisP.y - 0.14f))
             val rxBase = when {
                 t < 0.22f -> 0.184f - t * 0.11f
@@ -479,19 +479,23 @@ object MedievalCharacterSculptor {
                 else -> 0.148f - ((t - 0.66f) / 0.34f).pow(1.2f) * 0.068f
             } * bScale
             val ca = cos(a); val sa = sin(a)
-            val pec = if (sa > 0.25f && t in 0.56f..0.82f) sin(((t - 0.56f) / 0.26f) * PI.toFloat()) * (1f - exp(-ca * ca * 26f)) * 0.015f else 0f
-            val keel = if (isPlateLike && sa > 0f) exp(-ca * ca * 16f) * 0.036f * sin(t * PI.toFloat()) else 0f
-            val banding = if (spec.armor == ArmorStyle.LORICA_SEGMENTATA) sin(t * 34f) * 0.0085f else if (isPlateLike && t in 0.28f..0.48f) sin(t * 42f) * 0.005f else 0f
-            val backDip = if (sa < 0f && t > 0.30f) -exp(-ca * ca * 14f) * 0.014f else 0f
-            val armpitAo = if (abs(ca) > 0.78f && t in 0.60f..0.82f) 0.74f else 1f
-            val beltCreaseAo = 1f - 0.24f * exp(-((t - 0.30f) * (t - 0.30f)) / 0.008f)
-            out.x = ca * (rx + banding)
+            val pec = if (sa > 0.22f && t in 0.56f..0.82f) sin(((t - 0.56f) / 0.26f) * PI.toFloat()) * (1f - exp(-ca * ca * 24f)) * 0.018f else 0f
+            val keel = if (isPlateLike && sa > 0f) exp(-ca * ca * 15f) * 0.042f * sin(t * PI.toFloat()) else 0f
+            val banding = if (spec.armor == ArmorStyle.LORICA_SEGMENTATA) sin(t * 36f) * 0.010f else if (isPlateLike && t in 0.28f..0.48f) sin(t * 42f) * 0.006f else 0f
+            // Subtle vertical stitched gambeson quilting relief on cloth/leather infantry torsos so levies read richly up close
+            val gambesonQuilt = if (!isHeavyArm && !isMidArm && t in 0.20f..0.84f) (sin(a * 14f) * 0.0045f + sin(t * 38f) * 0.002f) else 0f
+            val backDip = if (sa < 0f && t > 0.30f) -exp(-ca * ca * 14f) * 0.017f else 0f
+            val armpitAo = if (abs(ca) > 0.74f && t in 0.58f..0.84f) 0.62f else 1f
+            val beltCreaseAo = 1f - 0.36f * exp(-((t - 0.30f) * (t - 0.30f)) / 0.009f)
+            val quiltAo = if (gambesonQuilt != 0f) (0.94f + sin(a * 14f) * 0.08f) else 1f
+            val bandAo = if (spec.armor == ArmorStyle.LORICA_SEGMENTATA) (0.90f + sin(t * 36f) * 0.12f) else 1f
+            out.x = ca * (rx + banding + gambesonQuilt)
             out.y = y
-            out.z = sa * (rz + keel + pec + backDip + banding)
+            out.z = sa * (rz + keel + pec + backDip + banding + gambesonQuilt)
             out.nx = ca / rx
             out.ny = if (t > 0.84f) 0.44f else if (t < 0.12f) -0.25f else 0f
             out.nz = sa / rz
-            out.ao = ((0.70f + 0.30f * sin(t * PI.toFloat() * 0.9f)) * (0.86f + 0.14f * sa) * armpitAo * beltCreaseAo).coerceIn(0.48f, 1.04f)
+            out.ao = ((0.66f + 0.34f * sin(t * PI.toFloat() * 0.9f)) * (0.82f + 0.18f * sa) * armpitAo * beltCreaseAo * quiltAo * bandAo).coerceIn(0.42f, 1.05f)
             val wChest = ((t - 0.30f) / 0.45f).coerceIn(0f, 1f)
             out.j0 = jPelvis; out.w0 = 1f - wChest
             out.j1 = jChest; out.w1 = wChest
@@ -648,13 +652,21 @@ object MedievalCharacterSculptor {
             out.j0 = jPelvis; out.w0 = 0.65f; out.j1 = jSpine; out.w1 = 0.35f
         }
         mb.addSculptedDome(0f, waistY + 0.038f, 0.144f * bScale, 0.044f, 0.036f, 0.022f, -1.2f, 1.2f, -1.3f, 1.3f, 4, 8, jPelvis, matGold, spec.accentR, spec.accentG, spec.accentB, ridgeZ = 0.14f)
-        // Gilded buckle prong pin & rear waist belt keeper loop for crisp 360-degree silhouette
+        // Framed forged brass belt buckle bars + iron prong pin for crisp close-up hardware readability
         mb.addBoneTube(
             Vec3(-0.024f, waistY + 0.038f, 0.164f * bScale),
             Vec3(0.024f, waistY + 0.038f, 0.164f * bScale),
             0.0055f, 0.0055f, 0.0055f, 0.0055f,
-            jPelvis, jSpine, matIron, 0.62f, 0.64f, 0.68f, rings = 2, segs = 5
+            jPelvis, jSpine, matIron, 0.60f, 0.62f, 0.66f, rings = 2, segs = 5
         )
+        for (byOff in floatArrayOf(-0.026f, 0.026f)) {
+            mb.addBoneTube(
+                Vec3(-0.040f, waistY + 0.038f + byOff, 0.158f * bScale),
+                Vec3(0.040f, waistY + 0.038f + byOff, 0.158f * bScale),
+                0.006f, 0.006f, 0.006f, 0.006f,
+                jPelvis, jSpine, matGold, spec.accentR, spec.accentG, spec.accentB, rings = 2, segs = 5
+            )
+        }
         mb.addBoneTube(
             Vec3(0f, waistY + 0.006f, -0.136f * bScale),
             Vec3(0f, waistY + 0.070f, -0.136f * bScale),
@@ -727,13 +739,13 @@ object MedievalCharacterSculptor {
         val skirtBot = pelvisP.y - spec.skirtLength
         mb.addLoft(rings = 9, segs = 24, matLayer = matCloth, cr = clothR, cg = clothG, cb = clothB, uScale = 2.6f, vScale = 1.8f, capBottom = false, capTop = false) { t, a, out ->
             val ca = cos(a); val sa = sin(a)
-            val pleats = 1f + sin(a * 8f) * 0.056f * t + cos(a * 4f) * 0.024f * t
-            val flare = (1f + t * 0.27f) * bScale
+            val pleats = 1f + sin(a * 8f) * 0.070f * t + cos(a * 4f) * 0.028f * t
+            val flare = (1f + t * 0.28f) * bScale
             out.x = ca * 0.204f * flare * pleats
             out.y = skirtTop + (skirtBot - skirtTop) * t
             out.z = sa * 0.148f * flare * pleats
-            out.nx = ca + cos(a * 8f) * 0.24f * t; out.ny = 0.08f; out.nz = sa
-            out.ao = (0.90f - t * 0.22f + sin(a * 8f) * 0.10f).coerceIn(0.54f, 1.04f)
+            out.nx = ca + cos(a * 8f) * 0.26f * t; out.ny = 0.08f; out.nz = sa
+            out.ao = (0.88f - t * 0.28f + sin(a * 8f) * 0.16f).coerceIn(0.46f, 1.04f)
             out.j0 = jPelvis; out.w0 = 1f - t * 0.42f
             out.j1 = if (ca < 0f) jUpLegL else jUpLegR; out.w1 = t * 0.42f
         }
@@ -837,18 +849,19 @@ object MedievalCharacterSculptor {
                 else -> 0.115f * (1f - ((t - 0.70f) / 0.30f).pow(1.6f))
             }.coerceAtLeast(0.014f)
             val front = sa.coerceAtLeast(0f)
-            val brow = if (t in 0.52f..0.68f) front.pow(2.4f) * 0.019f else 0f
-            val cheekbones = if (t in 0.38f..0.52f && abs(ca) in 0.42f..0.78f && sa > 0.25f) 0.010f else 0f
-            val eyeSocket = if (t in 0.46f..0.57f && abs(ca) in 0.19f..0.54f && sa > 0.35f) -0.016f else 0f
-            val nose = if (t in 0.32f..0.58f) front.pow(7.5f) * 0.032f * sin(((t - 0.32f) / 0.26f) * PI.toFloat()) else 0f
-            val lips = if (t in 0.22f..0.30f) front.pow(5.0f) * 0.012f * sin(((t - 0.22f) / 0.08f) * PI.toFloat()) else 0f
-            val chin = if (t in 0.06f..0.21f) front.pow(3.2f) * 0.022f else 0f
-            val underHelmAo = if (spec.helmet != HelmetStyle.NONE_HAIR && t > 0.58f) 0.72f else 1f
+            val brow = if (t in 0.52f..0.68f) front.pow(2.3f) * 0.022f else 0f
+            val cheekbones = if (t in 0.36f..0.52f && abs(ca) in 0.40f..0.80f && sa > 0.22f) 0.013f else 0f
+            val eyeSocket = if (t in 0.45f..0.57f && abs(ca) in 0.18f..0.55f && sa > 0.32f) -0.020f else 0f
+            val nose = if (t in 0.31f..0.58f) front.pow(7.2f) * 0.036f * sin(((t - 0.31f) / 0.27f) * PI.toFloat()) else 0f
+            val lips = if (t in 0.22f..0.30f) front.pow(4.8f) * 0.014f * sin(((t - 0.22f) / 0.08f) * PI.toFloat()) else 0f
+            val chin = if (t in 0.06f..0.21f) front.pow(3.0f) * 0.024f else 0f
+            val underHelmAo = if (spec.helmet != HelmetStyle.NONE_HAIR && t > 0.56f) 0.60f else 1f
+            val underChinAo = if (t < 0.16f) 0.72f + (t / 0.16f) * 0.28f else 1f
             out.x = hx + ca * (rx + cheekbones)
             out.y = hy - 0.11f + t * 0.24f
             out.z = hz + sa * rz + brow + nose + eyeSocket + lips + chin
             out.nx = ca / rx; out.ny = (t - 0.5f) * 0.85f; out.nz = sa / rz
-            out.ao = ((0.80f + eyeSocket * 22f + (t - 0.18f) * 0.14f) * underHelmAo).coerceIn(0.46f, 1.04f)
+            out.ao = ((0.80f + eyeSocket * 26f + (t - 0.18f) * 0.16f) * underHelmAo * underChinAo).coerceIn(0.40f, 1.04f)
             out.j0 = jHead; out.w0 = 1f
         }
         // Dark sculpted eyeballs + eyebrow ridges + subtle ears when face isn't fully sealed by mask/greathelm
@@ -1105,6 +1118,15 @@ object MedievalCharacterSculptor {
                 if (isMidArm || isHeavyArm) 0.58f else leatherG * 0.56f,
                 if (isMidArm || isHeavyArm) 0.62f else leatherB * 0.52f
             )
+            // Instep boot lacing cord strip on leather footgear
+            if (footMat == matLeather) {
+                mb.addBoneTube(
+                    Vec3(pFt.x, 0.088f, pFt.z - 0.028f),
+                    Vec3(pFt.x, 0.056f, pFt.z + 0.070f),
+                    0.008f, 0.005f, 0.008f, 0.005f,
+                    jFt, jFt, matLeather, leatherR * 0.52f, leatherG * 0.46f, leatherB * 0.40f, rings = 2, segs = 5
+                )
+            }
             // Forged brass rowel spur & star wheel disc on knights & lords
             if (isHeavyArm || isNobleOrLord) {
                 mb.addBoneTube(
@@ -1187,59 +1209,68 @@ object MedievalCharacterSculptor {
         val darkPointG = coatG * 0.34f + maneG * 0.24f
         val darkPointB = coatB * 0.34f + maneB * 0.24f
 
-        // 1) NOBLE MUSCULAR EQUINE BARREL (broad rounded croup, tucked athletic flank, deep sternum chest keel, pectoral split, proud withers)
-        mb.addLoft(rings = 22, segs = 28, matLayer = coatMat, cr = coatR, cg = coatG, cb = coatB, uScale = 2.6f, vScale = 2.6f) { t, a, out ->
-            val x = -0.96f + t * 1.76f
-            // Sweeping equestrian topline: high croup -> graceful saddle dip -> tall proud withers
+        // 1) NOBLE MUSCULAR EQUINE BARREL (rounded croup, dipped saddle back, tall proud withers, tucked flank hollow, deep chest keel, pectoral split & deep crevice AO)
+        mb.addLoft(rings = 24, segs = 28, matLayer = coatMat, cr = coatR, cg = coatG, cb = coatB, uScale = 2.6f, vScale = 2.6f) { t, a, out ->
+            val x = -0.98f + t * 1.80f
+            // Sweeping equestrian topline: full rounded croup -> concave saddle dip -> sharp proud withers -> smooth neck blend
             val yTop = when {
-                t < 0.24f -> 1.12f + sin((t / 0.24f) * PI.toFloat() * 0.5f) * 0.24f
-                t < 0.56f -> 1.36f - sin(((t - 0.24f) / 0.32f) * PI.toFloat()) * 0.095f
-                t < 0.78f -> 1.36f + sin(((t - 0.56f) / 0.22f) * PI.toFloat() * 0.5f) * 0.075f
-                else -> 1.435f - ((t - 0.78f) / 0.22f).pow(1.4f) * 0.24f
+                t < 0.22f -> 1.09f + sin((t / 0.22f) * PI.toFloat() * 0.5f) * 0.275f
+                t < 0.54f -> 1.365f - sin(((t - 0.22f) / 0.32f) * PI.toFloat()) * 0.112f
+                t < 0.78f -> 1.365f + sin(((t - 0.54f) / 0.24f) * PI.toFloat() * 0.5f) * 0.095f
+                else -> 1.460f - ((t - 0.78f) / 0.22f).pow(1.45f) * 0.25f
             }
-            // Sweeping underline: rounded buttock -> tucked athletic flank -> deep barrel -> very deep chest keel
+            // Sweeping underline: rounded buttock -> tucked athletic flank -> deep barrel -> deep sternum chest keel
             val yBot = when {
-                t < 0.16f -> 1.06f - (t / 0.16f) * 0.26f
-                t < 0.38f -> 0.80f - ((t - 0.16f) / 0.22f) * 0.04f
-                t < 0.68f -> 0.76f - sin(((t - 0.38f) / 0.30f) * PI.toFloat() * 0.5f) * 0.08f
-                t < 0.88f -> 0.68f + ((t - 0.68f) / 0.20f) * 0.08f
-                else -> 0.76f + ((t - 0.88f) / 0.12f).pow(1.3f) * 0.24f
+                t < 0.15f -> 1.04f - (t / 0.15f) * 0.24f
+                t < 0.36f -> 0.80f + sin(((t - 0.15f) / 0.21f) * PI.toFloat()) * 0.048f // subtle athletic flank tuck
+                t < 0.68f -> 0.78f - sin(((t - 0.36f) / 0.32f) * PI.toFloat() * 0.5f) * 0.115f
+                t < 0.87f -> 0.665f + ((t - 0.68f) / 0.19f) * 0.095f
+                else -> 0.76f + ((t - 0.87f) / 0.13f).pow(1.35f) * 0.27f
             }
             val yCenter = (yTop + yBot) * 0.5f
             val ry = ((yTop - yBot) * 0.5f).coerceAtLeast(0.06f) * (0.94f + bulk * 0.06f)
-            // Lateral width: muscular round haunches, leaner flank, broad sprung ribs, wide muscular chest/shoulders
+            // Lateral width: broad muscular hindquarters, leaner flank waist, sprung ribcage, broad chest & sloping shoulders
             val rzProfile = when {
-                t < 0.14f -> 0.12f + sin((t / 0.14f) * PI.toFloat() * 0.5f) * 0.20f
-                t < 0.34f -> 0.32f - ((t - 0.14f) / 0.20f) * 0.04f
-                t < 0.56f -> 0.28f + sin(((t - 0.34f) / 0.22f) * PI.toFloat()) * 0.032f
-                t < 0.78f -> 0.28f + sin(((t - 0.56f) / 0.22f) * PI.toFloat()) * 0.048f
-                else -> 0.28f * (1f - ((t - 0.78f) / 0.22f).pow(1.25f) * 0.58f)
+                t < 0.13f -> 0.105f + sin((t / 0.13f) * PI.toFloat() * 0.5f) * 0.225f
+                t < 0.33f -> 0.330f - ((t - 0.13f) / 0.20f) * 0.052f
+                t < 0.56f -> 0.278f + sin(((t - 0.33f) / 0.23f) * PI.toFloat()) * 0.042f
+                t < 0.79f -> 0.285f + sin(((t - 0.56f) / 0.23f) * PI.toFloat()) * 0.055f
+                else -> 0.285f * (1f - ((t - 0.79f) / 0.21f).pow(1.22f) * 0.60f)
             } * bulk
             val ca = cos(a); val sa = sin(a)
-            val spineGroove = if (sa > 0.78f && t in 0.18f..0.72f) -0.018f * ((sa - 0.78f) / 0.22f) else 0f
-            // Prominent front pectoral split (Image 1!)
-            val pecSplit = if (t > 0.74f && sa in -0.55f..0.28f) {
-                val pEnv = sin(((t - 0.74f) / 0.26f) * PI.toFloat())
-                val lobe = (1f - exp(-ca * ca * 18f)) * 0.036f - exp(-ca * ca * 42f) * 0.016f
+            val spineGroove = if (sa > 0.78f && t in 0.16f..0.72f) -0.022f * ((sa - 0.78f) / 0.22f) else 0f
+            // Prominent front pectoral muscle lobes with clear central cleft
+            val pecSplit = if (t > 0.72f && sa in -0.60f..0.30f) {
+                val pEnv = sin(((t - 0.72f) / 0.28f) * PI.toFloat())
+                val lobe = (1f - exp(-ca * ca * 16f)) * 0.044f - exp(-ca * ca * 44f) * 0.022f
                 lobe * pEnv
             } else 0f
             // Defined muscular shoulder scapula & rear quarter swell
-            val scapula = if (t in 0.62f..0.84f && abs(ca) > 0.60f && sa > -0.25f) {
-                0.026f * sin(((t - 0.62f) / 0.22f) * PI.toFloat()) * (1f - sa * 0.2f)
+            val scapula = if (t in 0.60f..0.84f && abs(ca) > 0.56f && sa > -0.30f) {
+                0.032f * sin(((t - 0.60f) / 0.24f) * PI.toFloat()) * (1f - sa * 0.18f)
             } else 0f
-            val haunchDapple = if (t in 0.08f..0.32f && abs(ca) > 0.52f && sa > -0.2f) {
-                0.022f * sin(((t - 0.08f) / 0.24f) * PI.toFloat())
+            val haunchSwell = if (t in 0.07f..0.30f && abs(ca) > 0.48f && sa > -0.25f) {
+                0.030f * sin(((t - 0.07f) / 0.23f) * PI.toFloat())
             } else 0f
-            // Deep ribcage flattening & subtle sternum keel ridge
-            val ribFlat = if (t in 0.34f..0.64f && abs(ca) > 0.70f) -0.010f else 0f
-            val dappleShade = 1f + sin(x * 16f + ca * 9f) * cos(sa * 12f - x * 11f) * (if (coatR > 0.66f) 0.065f else 0.025f)
+            // Visible flank hollow crease ahead of hind thigh for real athletic equine silhouette
+            val flankCrease = if (t in 0.26f..0.38f && abs(ca) > 0.55f && sa in -0.45f..0.28f) {
+                -0.020f * sin(((t - 0.26f) / 0.12f) * PI.toFloat())
+            } else 0f
+            val ribFlat = if (t in 0.36f..0.64f && abs(ca) > 0.72f) -0.012f else 0f
+            val dappleShade = 1f + sin(x * 16f + ca * 9f) * cos(sa * 12f - x * 11f) * (if (coatR > 0.64f) 0.085f else 0.038f)
+            // Deep baked anatomical crevice AO (belly underline, flank crease, pectoral cleft, spine groove)
+            val bellyAo = 0.46f + 0.58f * ((sa + 1f) * 0.5f).pow(0.85f)
+            val flankAo = if (flankCrease < -0.004f) 0.84f else 1f
+            val pecCleftAo = if (pecSplit < -0.004f) 0.74f else 1f
+            val spineAo = if (spineGroove < -0.006f) 0.88f else 1f
+            val ribLineAo = if (t in 0.38f..0.62f && abs(ca) > 0.78f && sa in -0.25f..0.25f) (0.94f + 0.06f * sin(t * 58f)) else 1f
 
-            out.x = x + pecSplit * 0.55f
+            out.x = x + pecSplit * 0.58f
             out.y = yCenter + sa * ry + spineGroove
-            out.z = ca * (rzProfile + scapula + haunchDapple + ribFlat + pecSplit * 0.35f)
-            out.nx = if (t < 0.12f) -0.70f else if (t > 0.86f) 0.76f else 0f
+            out.z = ca * (rzProfile + scapula + haunchSwell + flankCrease + ribFlat + pecSplit * 0.38f)
+            out.nx = if (t < 0.12f) -0.72f else if (t > 0.86f) 0.78f else 0f
             out.ny = sa; out.nz = ca
-            out.ao = ((0.62f + 0.40f * ((sa + 1f) * 0.5f)) * dappleShade).coerceIn(0.50f, 1.06f)
+            out.ao = (bellyAo * dappleShade * flankAo * pecCleftAo * spineAo * ribLineAo).coerceIn(0.42f, 1.06f)
             if (t < 0.45f) {
                 out.j0 = jPelvis; out.j1 = jSpine; out.w1 = (t / 0.45f).coerceIn(0f, 1f); out.w0 = 1f - out.w1
             } else {
@@ -1247,61 +1278,64 @@ object MedievalCharacterSculptor {
             }
         }
 
-        // 2) GRACEFUL ARCHED SWAN NECK (broad muscular base tapering sharply to refined throatlatch — Image 1!)
+        // 2) GRACEFUL ARCHED DESTRIER NECK (broad muscular chest integration sweeping steeply up into crisp throatlatch)
         val pWithers = wp[jWithers]
-        mb.addLoft(rings = 16, segs = 24, matLayer = coatMat, cr = coatR, cg = coatG, cb = coatB, uScale = 2.0f, vScale = 2.2f) { t, a, out ->
+        mb.addLoft(rings = 18, segs = 24, matLayer = coatMat, cr = coatR, cg = coatG, cb = coatB, uScale = 2.0f, vScale = 2.2f) { t, a, out ->
             val ca = cos(a); val sa = sin(a)
-            // Graceful S-curve spine climbing high from deep inside chest/withers to alert poll
-            val nx = 0.50f + t * 0.48f + sin(t * PI.toFloat()) * 0.065f
-            val ny = 1.08f + t * 0.72f + sin(t * PI.toFloat() * 0.85f) * 0.085f
-            // Strong taper: broad deep base (0.33) -> sleek throatlatch (0.14)
-            val ry = (0.335f * (1f - t * 0.58f) + sin(t * PI.toFloat()) * 0.032f) * bulk
-            val rz = (0.232f * (1f - t * 0.50f)) * bulk
-            // Distinct jugular groove, proud arched crest, windpipe underside curve
-            val jugular = if (abs(ca) > 0.52f && sa in -0.68f..0.12f) -0.018f * sin(t * PI.toFloat()) else 0f
-            val crest = if (sa > 0.60f) 0.028f * ((sa - 0.60f) / 0.40f) * sin(t * PI.toFloat() * 0.9f) else 0f
-            val throatArch = if (t > 0.74f && sa < -0.25f) -0.018f * ((t - 0.74f) / 0.26f) else 0f
-            val shade = 0.70f + 0.32f * ((sa + 1f) * 0.5f) - (if (jugular < -0.005f) 0.11f else 0f)
-            val blendDark = (1f - smoothstepSimple(0.32f, 0.92f, sa)) * 0.06f
-            out.x = nx - sa * (0.15f * (1f - t * 0.32f))
-            out.y = ny + sa * (ry + crest + throatArch)
+            // Seated deep inside chest/withers (0.40f) climbing in a proud S-curve to poll
+            val nx = 0.40f + t * 0.58f + sin(t * PI.toFloat()) * 0.082f
+            val ny = 1.07f + t * 0.74f + sin(t * PI.toFloat() * 0.88f) * 0.105f
+            // Strong anatomical taper: wide muscular base (0.355) -> sleek refined throatlatch (0.132)
+            val ry = (0.355f * (1f - t * 0.61f) + sin(t * PI.toFloat()) * 0.036f) * bulk
+            val rz = (0.246f * (1f - t * 0.53f)) * bulk
+            // Distinct jugular groove, proud arched crest, windpipe underside ridge & sharp throatlatch tuck
+            val jugular = if (abs(ca) > 0.48f && sa in -0.72f..0.10f) -0.024f * sin(t * PI.toFloat()) else 0f
+            val crest = if (sa > 0.54f) 0.038f * ((sa - 0.54f) / 0.46f) * sin(t * PI.toFloat() * 0.92f) else 0f
+            val windpipe = if (sa < -0.68f && t in 0.15f..0.78f) 0.012f * ((-sa - 0.68f) / 0.32f) else 0f
+            val throatArch = if (t > 0.72f && sa < -0.22f) -0.024f * ((t - 0.72f) / 0.28f) else 0f
+            val shade = 0.60f + 0.42f * ((sa + 1f) * 0.5f) - (if (jugular < -0.006f) 0.18f else 0f)
+            val throatAo = if (t > 0.74f && sa < -0.15f) 0.78f else 1f
+            val blendDark = (1f - smoothstepSimple(0.32f, 0.92f, sa)) * 0.07f
+            out.x = nx - sa * (0.155f * (1f - t * 0.32f))
+            out.y = ny + sa * (ry + crest + throatArch) - windpipe
             out.z = ca * (rz + jugular)
-            out.nx = 0.48f; out.ny = sa * 0.85f; out.nz = ca
-            out.ao = (shade - blendDark).coerceIn(0.56f, 1.05f)
+            out.nx = 0.46f; out.ny = sa * 0.86f; out.nz = ca
+            out.ao = ((shade - blendDark) * throatAo).coerceIn(0.46f, 1.06f)
             out.j0 = jNeck; out.w0 = (1f - t * 0.72f).coerceIn(0f, 1f); out.j1 = jHead; out.w1 = (t * 0.72f).coerceIn(0f, 1f)
         }
 
-        // 3) CHISELED BANNERLORD EQUINE HEAD (noble ~50° angle, rounded jowl, concave nasal dish, eye sockets, velvety dark muzzle, flared nostrils, curved cupped ears!)
+        // 3) CHISELED EQUINE HEAD (rounded jowl masseter, cheekbone ridge, concave nasal dish, forehead star/blaze, eye sockets, velvety muzzle, nostrils, cupped two-tone ears!)
         val headBaseX = 0.94f
-        val headBaseY = 1.79f
-        val headLenX = 0.42f
-        val headDropY = 0.44f
-        mb.addLoft(rings = 18, segs = 26, matLayer = coatMat, cr = coatR, cg = coatG, cb = coatB, uScale = 1.8f, vScale = 2.0f) { t, a, out ->
+        val headBaseY = 1.80f
+        val headLenX = 0.44f
+        val headDropY = 0.45f
+        val hasBlaze = (coatR < 0.62f) // Crisp white star/blaze stripe on darker bays, chestnuts & blacks for unmistakable horse face readability
+        mb.addLoft(rings = 20, segs = 28, matLayer = coatMat, cr = coatR, cg = coatG, cb = coatB, uScale = 1.8f, vScale = 2.0f) { t, a, out ->
             val ca = cos(a); val sa = sin(a)
             val absZ = abs(ca)
-            // Classic equine silhouette: wide rounded cheek/jowl -> tapered nasal bridge -> subtly flared soft muzzle
-            val jowl = if (t in 0.06f..0.38f && sa < 0.05f) {
-                0.064f * sin(((t - 0.06f) / 0.32f) * PI.toFloat()) * (1f - sa * 0.3f)
+            // Classic equine skull: wide rounded cheek/jowl -> tapered nasal bridge -> subtly flared soft muzzle
+            val jowl = if (t in 0.04f..0.40f && sa < 0.08f) {
+                0.074f * sin(((t - 0.04f) / 0.36f) * PI.toFloat()) * (1f - sa * 0.32f)
             } else 0f
-            val forehead = if (t in 0.06f..0.34f && sa > 0.42f) {
-                0.024f * sin(((t - 0.06f) / 0.28f) * PI.toFloat())
+            val cheekRidge = if (t in 0.14f..0.46f && absZ > 0.64f && sa in -0.20f..0.24f) {
+                0.018f * sin(((t - 0.14f) / 0.32f) * PI.toFloat())
             } else 0f
-            // Subtle warmblood/Arabian concave dish across mid-nose bridge
-            val nasalDish = if (t in 0.34f..0.78f && sa > 0.52f) {
-                -0.018f * sin(((t - 0.34f) / 0.44f) * PI.toFloat())
+            val forehead = if (t in 0.05f..0.32f && sa > 0.40f) {
+                0.028f * sin(((t - 0.05f) / 0.27f) * PI.toFloat())
             } else 0f
-            // Distinct brow ridge & hollowed eye sockets around t=0.22..0.38
-            val browArch = if (t in 0.18f..0.36f && absZ in 0.42f..0.82f && sa > 0.38f) 0.018f else 0f
-            val eyeSocket = if (t in 0.22f..0.38f && absZ > 0.68f && sa in -0.05f..0.52f) -0.024f else 0f
-            // Sculpted flared nostrils & chin/muzzle fullness
-            val nostrilFlare = if (t in 0.72f..0.92f && absZ > 0.38f && sa in -0.35f..0.48f) {
-                0.028f * sin(((t - 0.72f) / 0.20f) * PI.toFloat())
+            val nasalDish = if (t in 0.32f..0.78f && sa > 0.50f) {
+                -0.021f * sin(((t - 0.32f) / 0.46f) * PI.toFloat())
             } else 0f
-            val muzzleSoft = if (t in 0.80f..0.98f) 0.018f * sin(((t - 0.80f) / 0.18f) * PI.toFloat()) else 0f
-            // Taper cleanly along the nose while keeping strong rectangular-oval cranial cheekbones
-            val baseRz = (0.148f * (1f - t * 0.48f)) + (if (t in 0.10f..0.34f) 0.018f else 0f) + nostrilFlare + eyeSocket * 0.55f + muzzleSoft * 0.6f
-            val baseRy = (0.165f * (1f - t * 0.46f)) + (if (sa < 0f && t < 0.36f) jowl else 0f) + forehead + nasalDish + browArch + muzzleSoft
-            // Rotate cross-section along downward head tilt (~46° forward-down)
+            val browArch = if (t in 0.18f..0.36f && absZ in 0.38f..0.80f && sa > 0.36f) 0.022f else 0f
+            val eyeSocket = if (t in 0.22f..0.39f && absZ > 0.64f && sa in -0.06f..0.52f) -0.028f else 0f
+            val nostrilFlare = if (t in 0.72f..0.93f && absZ > 0.35f && sa in -0.38f..0.48f) {
+                0.034f * sin(((t - 0.72f) / 0.21f) * PI.toFloat())
+            } else 0f
+            val lipSplit = if (t in 0.86f..0.98f && absZ < 0.70f && sa in -0.52f..-0.08f) -0.010f else 0f
+            val chinCurve = if (t in 0.74f..0.92f && sa < -0.52f) 0.016f * sin(((t - 0.74f) / 0.18f) * PI.toFloat()) else 0f
+            val muzzleSoft = if (t in 0.80f..0.98f) 0.022f * sin(((t - 0.80f) / 0.18f) * PI.toFloat()) else 0f
+            val baseRz = (0.148f * (1f - t * 0.47f)) + (if (t in 0.08f..0.34f) 0.022f else 0f) + cheekRidge + nostrilFlare + eyeSocket * 0.55f + muzzleSoft * 0.62f
+            val baseRy = (0.168f * (1f - t * 0.46f)) + (if (sa < 0f && t < 0.38f) jowl else 0f) + forehead + nasalDish + browArch + muzzleSoft + chinCurve + lipSplit
             val cx = headBaseX + t * headLenX
             val cy = headBaseY - t * headDropY
             val tiltSin = 0.72f
@@ -1309,129 +1343,191 @@ object MedievalCharacterSculptor {
             out.x = cx + sa * baseRy * tiltSin
             out.y = cy + sa * baseRy * tiltCos
             out.z = ca * baseRz
-            out.nx = (if (t > 0.84f) 0.78f else 0.32f) + sa * tiltSin * 0.65f
+            out.nx = (if (t > 0.84f) 0.80f else 0.34f) + sa * tiltSin * 0.65f
             out.ny = sa * tiltCos * 0.88f
             out.nz = ca
-            // Darken muzzle & eye rings naturally like Image 1!
-            val muzzleDark = smoothstepSimple(0.60f, 0.90f, t) * 0.50f
-            val eyeDark = if (eyeSocket < -0.008f) 0.26f else 0f
-            out.ao = (0.86f + 0.18f * ((sa + 1f) * 0.5f) - muzzleDark - eyeDark).coerceIn(0.32f, 1.05f)
+            // Sculpted AO: dark velvety muzzle, eye socket hollow, cheek jaw crease, chin shadow
+            val muzzleDark = smoothstepSimple(0.58f, 0.90f, t) * 0.52f
+            val eyeDark = if (eyeSocket < -0.008f) 0.30f else 0f
+            val jawUnderAo = if (sa < -0.35f && t < 0.52f) 0.18f else 0f
+            val lipAo = if (lipSplit < -0.004f) 0.24f else 0f
+            out.ao = (0.86f + 0.20f * ((sa + 1f) * 0.5f) - muzzleDark - eyeDark - jawUnderAo - lipAo).coerceIn(0.28f, 1.06f)
             out.j0 = jHead; out.w0 = (1f - t * 0.65f).coerceIn(0f, 1f); out.j1 = jMuzzle; out.w1 = (t * 0.65f).coerceIn(0f, 1f)
         }
-        // Soft velvety dark muzzle cap & lip groove
+        // Subtle natural ivory forehead star & nasal blaze stripe on darker coats
+        if (hasBlaze && !spec.hasChanfron) {
+            mb.addSculptedDome(
+                headBaseX + 0.125f, headBaseY + 0.042f, 0f,
+                0.036f, 0.042f, 0.030f, -0.8f, 1.1f, -0.9f, 0.9f,
+                3, 8, jHead, coatMat, 0.88f, 0.84f, 0.78f,
+                pitchRad = 0.78f
+            )
+            mb.addBoneTube(
+                Vec3(headBaseX + 0.15f, headBaseY + 0.02f, 0f),
+                Vec3(headBaseX + 0.37f, headBaseY - 0.245f, 0f),
+                0.018f, 0.007f, 0.015f, 0.006f,
+                jHead, jMuzzle, coatMat, 0.88f, 0.84f, 0.78f, rings = 4, segs = 6
+            )
+        }
+        // Soft velvety dark muzzle cap & lower chin cushion
         mb.addSculptedDome(
-            headBaseX + headLenX * 0.96f, headBaseY - headDropY * 0.96f, 0f,
-            0.068f, 0.072f, 0.088f, -1.2f, 1.2f, -1.4f, 1.4f,
-            5, 12, jMuzzle, coatMat, darkPointR * 0.72f, darkPointG * 0.68f, darkPointB * 0.68f
+            headBaseX + headLenX * 0.96f, headBaseY - headDropY * 0.95f, 0f,
+            0.072f, 0.070f, 0.092f, -1.2f, 1.2f, -1.4f, 1.4f,
+            5, 12, jMuzzle, coatMat, darkPointR * 0.66f, darkPointG * 0.62f, darkPointB * 0.62f
         )
-        // Glossy obsidian eyeballs, eyelids, dark nostril cavities, and curved hollow-cupped forward ears!
+        mb.addSculptedDome(
+            headBaseX + headLenX * 0.86f, headBaseY - headDropY * 0.98f, 0f,
+            0.046f, 0.036f, 0.056f, -1.2f, 0.9f, -1.2f, 1.2f,
+            3, 8, jMuzzle, coatMat, darkPointR * 0.56f, darkPointG * 0.52f, darkPointB * 0.52f
+        )
+        // Living equine eyes (eyelid crease + obsidian iris + crisp natural eye glint), recessed nostrils, and two-tone cupped forward ears!
         for (side in intArrayOf(-1, 1)) {
-            val eyeX = headBaseX + 0.145f
-            val eyeY = headBaseY - 0.075f
-            val eyeZ = side * 0.106f
-            // Dark eyelid bezel rim
+            val eyeX = headBaseX + 0.150f
+            val eyeY = headBaseY - 0.072f
+            val eyeZ = side * 0.108f
+            // Sculpted eyelid bezel rim
             mb.addSculptedDome(
                 eyeX, eyeY, eyeZ,
-                0.028f, 0.022f, 0.015f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f,
-                3, 10, jHead, matLeather, 0.11f, 0.09f, 0.08f
+                0.030f, 0.024f, 0.016f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f,
+                3, 10, jHead, matLeather, 0.09f, 0.07f, 0.06f
             )
-            // Living glossy dark eye lens
+            // Living dark eye lens
             mb.addSculptedDome(
-                eyeX + 0.008f, eyeY, eyeZ + side * 0.008f,
-                0.018f, 0.016f, 0.012f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f,
-                3, 8, jHead, PbrMaterialBank.MAT_STEEL, 0.06f, 0.05f, 0.05f
+                eyeX + 0.008f, eyeY, eyeZ + side * 0.009f,
+                0.020f, 0.018f, 0.013f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f,
+                3, 8, jHead, matIron, 0.05f, 0.04f, 0.04f
             )
-            // Recessed flared dark nostrils
+            // Subtle natural corneal catchlight dot (crisp solid ivory fleck, zero shader glare)
             mb.addSculptedDome(
-                headBaseX + 0.375f, headBaseY - 0.335f, side * 0.068f,
-                0.018f, 0.026f, 0.012f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f,
-                3, 8, jMuzzle, matIron, 0.05f, 0.04f, 0.04f
+                eyeX + 0.016f, eyeY + 0.006f, eyeZ + side * 0.018f,
+                0.0045f, 0.0045f, 0.003f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f,
+                2, 5, jHead, matCloth, 0.88f, 0.88f, 0.85f
             )
-            // Sculpted curved, tapered, laterally cupped alert horse ear (Image 1!)
-            mb.addLoft(rings = 6, segs = 10, matLayer = coatMat, cr = darkPointR * 1.15f, cg = darkPointG * 1.15f, cb = darkPointB * 1.15f) { t, a, out ->
+            // Teardrop flared dark nostril cavity
+            mb.addSculptedDome(
+                headBaseX + 0.390f, headBaseY - 0.342f, side * 0.072f,
+                0.020f, 0.028f, 0.014f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f,
+                3, 8, jMuzzle, matIron, 0.04f, 0.03f, 0.03f
+            )
+            // Sculpted curved, tapered, laterally cupped alert horse ear
+            mb.addLoft(rings = 7, segs = 10, matLayer = coatMat, cr = darkPointR * 1.12f, cg = darkPointG * 1.12f, cb = darkPointB * 1.12f) { t, a, out ->
                 val ca = cos(a); val sa = sin(a)
                 val taper = (1f - t * 0.86f).coerceAtLeast(0.08f)
-                val cup = if (sa > 0.15f) -0.012f * sin(t * PI.toFloat()) else 0f // Forward-facing ear hollow
-                val earCurveX = headBaseX - 0.02f + t * 0.068f + sin(t * PI.toFloat()) * 0.014f
-                val earCurveY = headBaseY + 0.115f + t * 0.175f
-                val earCurveZ = side * (0.072f + t * 0.046f - t * t * 0.016f)
-                out.x = earCurveX + sa * (0.022f * taper + cup)
+                val cup = if (sa > 0.15f) -0.014f * sin(t * PI.toFloat()) else 0f
+                val earCurveX = headBaseX - 0.022f + t * 0.074f + sin(t * PI.toFloat()) * 0.018f
+                val earCurveY = headBaseY + 0.118f + t * 0.188f
+                val earCurveZ = side * (0.072f + t * 0.052f - t * t * 0.022f)
+                out.x = earCurveX + sa * (0.024f * taper + cup)
                 out.y = earCurveY
-                out.z = earCurveZ + ca * (0.036f * taper)
-                out.nx = sa * 0.7f; out.ny = 0.25f; out.nz = ca * 0.8f
-                out.ao = (if (sa > 0.15f) 0.56f else 0.94f) - t * 0.16f
+                out.z = earCurveZ + ca * (0.038f * taper)
+                out.nx = sa * 0.72f; out.ny = 0.25f; out.nz = ca * 0.78f
+                out.ao = (if (sa > 0.15f) 0.50f else 0.96f) - t * 0.20f
+                out.j0 = jHead; out.w0 = 1f
+            }
+            // Pale inner ear hollow lining for unmistakable living horse ear readability
+            mb.addLoft(rings = 4, segs = 6, matLayer = coatMat, cr = (coatR * 0.76f + 0.20f).coerceAtMost(0.92f), cg = (coatG * 0.68f + 0.16f).coerceAtMost(0.84f), cb = (coatB * 0.64f + 0.14f).coerceAtMost(0.78f)) { t, a, out ->
+                val ca = cos(a); val sa = sin(a)
+                val taper = (1f - t * 0.85f).coerceAtLeast(0.10f)
+                val earCurveX = headBaseX - 0.012f + t * 0.068f + sin(t * PI.toFloat()) * 0.016f
+                val earCurveY = headBaseY + 0.130f + t * 0.158f
+                val earCurveZ = side * (0.076f + t * 0.044f - t * t * 0.018f)
+                out.x = earCurveX + 0.010f + sa * 0.008f * taper
+                out.y = earCurveY
+                out.z = earCurveZ + ca * 0.020f * taper
+                out.nx = 0.88f; out.ny = 0.20f; out.nz = side * 0.40f
+                out.ao = 0.70f + t * 0.16f
                 out.j0 = jHead; out.w0 = 1f
             }
         }
-        // Full crest mane ridge + 9 layered silky locks draping down the neck crest
-        mb.addLoft(rings = 12, segs = 10, matLayer = PbrMaterialBank.MAT_HORSEHAIR, cr = maneR, cg = maneG, cb = maneB) { t, a, out ->
+        // Full crest mane ridge + 16 overlapping curved draped locks cascading smoothly along the neck crest
+        mb.addLoft(rings = 14, segs = 10, matLayer = PbrMaterialBank.MAT_HORSEHAIR, cr = maneR, cg = maneG, cb = maneB) { t, a, out ->
             val ca = cos(a); val sa = sin(a)
-            val mx = 0.34f + t * 0.56f + sin(t * PI.toFloat()) * 0.045f
-            val my = 1.40f + t * 0.46f + sin(t * PI.toFloat() * 0.85f) * 0.085f
-            val hRad = 0.048f + sin(t * PI.toFloat()) * 0.026f
-            out.x = mx - sa * 0.035f
+            val mx = 0.30f + t * 0.62f + sin(t * PI.toFloat()) * 0.062f
+            val my = 1.40f + t * 0.48f + sin(t * PI.toFloat() * 0.88f) * 0.105f
+            val hRad = 0.056f + sin(t * PI.toFloat()) * 0.030f
+            out.x = mx - sa * 0.038f
             out.y = my + sa * hRad
-            out.z = ca * (0.044f + sin(t * PI.toFloat()) * 0.022f)
-            out.nx = -0.35f; out.ny = 0.75f; out.nz = ca
-            out.ao = 0.76f + 0.18f * ((sa + 1f) * 0.5f)
+            out.z = ca * (0.050f + sin(t * PI.toFloat()) * 0.024f)
+            out.nx = -0.35f; out.ny = 0.76f; out.nz = ca
+            out.ao = 0.62f + 0.34f * ((sa + 1f) * 0.5f)
             out.j0 = jNeck; out.w0 = 1f - t * 0.55f; out.j1 = jHead; out.w1 = t * 0.55f
         }
-        for (li in 0..11) {
-            val lt = 0.05f + li * 0.082f
-            val mx = 0.34f + lt * 0.56f + sin(lt * PI.toFloat()) * 0.045f
-            val my = 1.38f + lt * 0.46f + sin(lt * PI.toFloat() * 0.85f) * 0.085f
-            val sideOff = if (li % 4 == 2) -1f else 1f
-            val drop = 0.16f + (li % 3) * 0.042f
+        for (li in 0..15) {
+            val lt = 0.04f + li * 0.060f
+            val mx = 0.30f + lt * 0.62f + sin(lt * PI.toFloat()) * 0.062f
+            val my = 1.39f + lt * 0.48f + sin(lt * PI.toFloat() * 0.88f) * 0.105f
+            val sideOff = if (li % 5 == 3) -1f else 1f
+            val drop = 0.19f + (li % 3) * 0.048f
+            val midOut = sideOff * (0.118f + (1f - lt) * 0.038f)
+            val endOut = sideOff * (0.168f + (1f - lt) * 0.048f)
+            // Two-segment curved lock so mane drapes naturally over neck curvature instead of sticking straight out
             mb.addBoneTube(
-                Vec3(mx, my + 0.02f, sideOff * 0.02f),
-                Vec3(mx + 0.022f, my - drop, sideOff * (0.148f + (1f - lt) * 0.045f)),
-                0.032f, 0.017f, 0.008f, 0.006f,
-                jNeck, jNeck, PbrMaterialBank.MAT_HORSEHAIR, maneR * 0.90f, maneG * 0.90f, maneB * 0.90f, rings = 3, segs = 6
+                Vec3(mx, my + 0.028f, sideOff * 0.018f),
+                Vec3(mx + 0.016f, my - drop * 0.46f, midOut),
+                0.038f, 0.022f, 0.026f, 0.016f,
+                jNeck, jNeck, PbrMaterialBank.MAT_HORSEHAIR, maneR * 0.90f, maneG * 0.90f, maneB * 0.90f, rings = 2, segs = 6
             )
-            // Small gilded mane-braid ribbon tie rings on warhorses
-            if (li % 2 == 1) {
+            mb.addBoneTube(
+                Vec3(mx + 0.016f, my - drop * 0.44f, midOut),
+                Vec3(mx + 0.034f, my - drop, endOut),
+                0.025f, 0.015f, 0.008f, 0.006f,
+                jNeck, jNeck, PbrMaterialBank.MAT_HORSEHAIR, maneR * 0.78f, maneG * 0.78f, maneB * 0.78f, rings = 2, segs = 6
+            )
+            if (li % 3 == 1 && !spec.hasCrinet) {
                 mb.addSculptedDome(
-                    mx + 0.008f, my + 0.026f, sideOff * 0.040f,
-                    0.015f, 0.015f, 0.014f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f,
-                    2, 6, jNeck, matGold, 0.90f, 0.74f, 0.34f
+                    mx + 0.008f, my + 0.028f, sideOff * 0.042f,
+                    0.014f, 0.014f, 0.012f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f,
+                    2, 6, jNeck, matGold, 0.88f, 0.72f, 0.34f
                 )
             }
         }
-        // Wispy swept forelock cascading cleanly between the ears over the forehead (Image 1!)
+        // Sculpted curved forelock cascading naturally between the ears over the forehead
         for (fi in -1..1) {
             mb.addBoneTube(
-                Vec3(headBaseX + 0.04f, headBaseY + 0.145f, fi * 0.024f),
-                Vec3(headBaseX + 0.15f, headBaseY - 0.005f - abs(fi) * 0.018f, fi * 0.056f),
-                0.022f, 0.012f, 0.006f, 0.005f,
-                jHead, jHead, PbrMaterialBank.MAT_HORSEHAIR, maneR, maneG, maneB, rings = 3, segs = 6
+                Vec3(headBaseX + 0.038f, headBaseY + 0.148f, fi * 0.024f),
+                Vec3(headBaseX + 0.115f, headBaseY + 0.068f, fi * 0.044f),
+                0.024f, 0.014f, 0.015f, 0.010f,
+                jHead, jHead, PbrMaterialBank.MAT_HORSEHAIR, maneR * 0.95f, maneG * 0.95f, maneB * 0.95f, rings = 2, segs = 6
+            )
+            mb.addBoneTube(
+                Vec3(headBaseX + 0.115f, headBaseY + 0.068f, fi * 0.044f),
+                Vec3(headBaseX + 0.168f, headBaseY - 0.024f - abs(fi) * 0.016f, fi * 0.058f),
+                0.015f, 0.010f, 0.006f, 0.005f,
+                jHead, jHead, PbrMaterialBank.MAT_HORSEHAIR, maneR * 0.82f, maneG * 0.82f, maneB * 0.82f, rings = 2, segs = 6
             )
         }
-        // High-set arching silky Bannerlord horse tail + layered cascading outer locks
+        // Raised tail dock curving cleanly off the rump + fuller cascading fan tail with 5 overlapping outer locks
         val pTail = wp[jTail]
-        mb.addLoft(rings = 12, segs = 14, matLayer = PbrMaterialBank.MAT_HORSEHAIR, cr = maneR, cg = maneG, cb = maneB) { t, a, out ->
+        mb.addBoneTube(
+            Vec3(pTail.x + 0.11f, pTail.y + 0.25f, 0f),
+            Vec3(pTail.x - 0.05f, pTail.y + 0.18f, 0f),
+            0.058f, 0.054f, 0.042f, 0.038f,
+            jPelvis, jTail, coatMat, coatR * 0.84f, coatG * 0.84f, coatB * 0.84f, rings = 3, segs = 10
+        )
+        mb.addLoft(rings = 14, segs = 14, matLayer = PbrMaterialBank.MAT_HORSEHAIR, cr = maneR, cg = maneG, cb = maneB) { t, a, out ->
             val ca = cos(a); val sa = sin(a)
-            val archOut = sin(t * PI.toFloat() * 0.65f) * 0.18f + t * 0.14f
-            val rad = (0.058f + sin(t * PI.toFloat() * 0.72f) * 0.068f) * (1f - t * 0.30f)
-            val wave = sin(a * 4f + t * 2f) * 0.14f * t
-            out.x = pTail.x + 0.08f - archOut + ca * rad
-            out.y = pTail.y + 0.24f - t * 0.88f
+            val archOut = sin(t * PI.toFloat() * 0.65f) * 0.22f + t * 0.15f
+            val rad = (0.068f + sin(t * PI.toFloat() * 0.72f) * 0.082f) * (1f - t * 0.28f)
+            val wave = sin(a * 5f + t * 2.4f) * 0.16f * t
+            out.x = pTail.x + 0.06f - archOut + ca * rad
+            out.y = pTail.y + 0.24f - t * 0.94f
             out.z = sa * rad * (1f + wave)
             out.nx = -0.45f; out.ny = -0.15f; out.nz = sa
-            out.ao = 0.78f - t * 0.18f + wave * 0.2f
+            out.ao = (0.76f - t * 0.22f + sin(a * 5f + t * 2.4f) * 0.12f).coerceIn(0.42f, 1.02f)
             out.j0 = jTail; out.w0 = 1f
         }
-        for (ti in -1..1) {
-            val tz = ti * 0.048f
-            val drop = 0.90f + (if (ti == 0) 0.08f else 0f)
+        for (ti in -2..2) {
+            val tz = ti * 0.034f
+            val drop = 0.92f + (2 - abs(ti)) * 0.045f
             mb.addBoneTube(
-                Vec3(pTail.x - 0.04f, pTail.y + 0.08f, tz * 0.6f),
-                Vec3(pTail.x - 0.29f, pTail.y + 0.24f - drop, tz * 1.65f),
-                0.028f, 0.020f, 0.008f, 0.006f,
-                jTail, jTail, PbrMaterialBank.MAT_HORSEHAIR, maneR * 0.88f, maneG * 0.88f, maneB * 0.88f, rings = 4, segs = 6
+                Vec3(pTail.x - 0.05f, pTail.y + 0.12f, tz * 0.55f),
+                Vec3(pTail.x - 0.31f, pTail.y + 0.24f - drop, tz * 1.95f),
+                0.030f, 0.022f, 0.008f, 0.006f,
+                jTail, jTail, PbrMaterialBank.MAT_HORSEHAIR, maneR * (0.82f + (2 - abs(ti)) * 0.05f), maneG * (0.82f + (2 - abs(ti)) * 0.05f), maneB * (0.82f + (2 - abs(ti)) * 0.05f), rings = 4, segs = 6
             )
         }
 
-        // 4) ATHLETIC ANATOMICAL LEGS (muscular forearm/thigh, bony knees, true angled rear hock, forward-sloped pasterns, grounded trapezoidal hooves & dark points!)
+        // 4) ATHLETIC ANATOMICAL LEGS (shoulder & quarter muscle blend caps, elbow bump, Achilles/gaskin tendon, pointed hock, fetlock, sloped pastern, grounded hoof!)
         for (side in 0..1) {
             val zSign = if (side == 0) -1f else 1f
             val zPos = zSign * 0.175f * bulk
@@ -1440,125 +1536,149 @@ object MedievalCharacterSculptor {
             val jBUp = if (side == 0) jBLUp else jBRUp
             val jBLo = if (side == 0) jBLLo else jBRLo
 
-            // --- FRONT LEG: muscular upper shoulder -> forearm -> bony knee/carpus -> slender cannon -> fetlock -> sloped pastern -> hoof ---
-            val fHip = Vec3(0.54f, 0.96f, zPos)
-            val fElbow = Vec3(0.50f, 0.74f, zPos)
+            // --- FRONT LEG ---
+            val fHip = Vec3(0.54f, 0.98f, zPos)
+            val fElbow = Vec3(0.49f, 0.74f, zPos)
             val fKnee = Vec3(0.57f, 0.50f, zPos)
             val fFetlock = Vec3(0.57f, 0.17f, zPos)
-            val fCoronet = Vec3(0.64f, 0.082f, zPos)
+            val fCoronet = Vec3(0.645f, 0.082f, zPos)
 
+            // Muscular shoulder deltoid cap blending foreleg seamlessly into chest barrel
+            mb.addSculptedDome(
+                0.56f, 1.01f, zPos * 1.08f,
+                0.155f * bulk, 0.185f * bulk, 0.102f * bulk, -1.2f, 1.2f, 0f, PI.toFloat() * 2f,
+                4, 10, jFUp, coatMat, coatR * 0.96f, coatG * 0.96f, coatB * 0.96f
+            )
             mb.addBoneTube(
                 fHip, fElbow,
-                0.106f * bulk, 0.092f * bulk, 0.074f * bulk, 0.064f * bulk,
-                jFUp, jFUp, coatMat, coatR, coatG, coatB, rings = 4, segs = 12, bulgeAtMid = 0.14f
+                0.112f * bulk, 0.096f * bulk, 0.076f * bulk, 0.066f * bulk,
+                jFUp, jFUp, coatMat, coatR, coatG, coatB, rings = 4, segs = 12, bulgeAtMid = 0.16f
+            )
+            // Pointed posterior olecranon elbow bump
+            mb.addSculptedDome(
+                fElbow.x - 0.036f, fElbow.y + 0.015f, fElbow.z,
+                0.044f, 0.042f, 0.038f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f,
+                2, 8, jFUp, coatMat, coatR * 0.80f, coatG * 0.78f, coatB * 0.78f
             )
             mb.addBoneTube(
                 fElbow, fKnee,
-                0.074f * bulk, 0.064f * bulk, 0.044f, 0.044f,
-                jFUp, jFLo, coatMat, coatR * 0.92f, coatG * 0.92f, coatB * 0.92f, rings = 4, segs = 12, bulgeAtMid = 0.12f
+                0.078f * bulk, 0.066f * bulk, 0.044f, 0.044f,
+                jFUp, jFLo, coatMat, coatR * 0.90f, coatG * 0.90f, coatB * 0.90f, rings = 4, segs = 12, bulgeAtMid = 0.14f
             )
             // Distinct bony carpus (knee) joint
             mb.addSculptedDome(
-                fKnee.x + 0.008f, fKnee.y, fKnee.z,
-                0.048f, 0.046f, 0.042f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f,
-                3, 10, jFLo, coatMat, coatR * 0.76f, coatG * 0.74f, coatB * 0.74f
+                fKnee.x + 0.010f, fKnee.y, fKnee.z,
+                0.050f, 0.048f, 0.042f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f,
+                3, 10, jFLo, coatMat, coatR * 0.72f, coatG * 0.70f, coatB * 0.70f
             )
             // Slender dark-shaded cannon bone + crisp rear flexor tendon ridge -> fetlock bulge
             mb.addBoneTube(
                 fKnee, fFetlock,
-                0.039f, 0.036f, 0.031f, 0.029f,
+                0.038f, 0.035f, 0.030f, 0.028f,
                 jFLo, jFLo, coatMat, darkPointR * 1.18f, darkPointG * 1.18f, darkPointB * 1.18f, rings = 4, segs = 10
             )
             mb.addBoneTube(
-                Vec3(fKnee.x - 0.024f, fKnee.y - 0.02f, fKnee.z),
-                Vec3(fFetlock.x - 0.022f, fFetlock.y + 0.02f, fFetlock.z),
+                Vec3(fKnee.x - 0.026f, fKnee.y - 0.02f, fKnee.z),
+                Vec3(fFetlock.x - 0.023f, fFetlock.y + 0.02f, fFetlock.z),
                 0.015f, 0.012f, 0.013f, 0.011f,
-                jFLo, jFLo, coatMat, darkPointR * 0.94f, darkPointG * 0.94f, darkPointB * 0.94f, rings = 3, segs = 6
+                jFLo, jFLo, coatMat, darkPointR * 0.88f, darkPointG * 0.88f, darkPointB * 0.88f, rings = 3, segs = 6
             )
             mb.addSculptedDome(
                 fFetlock.x, fFetlock.y, fFetlock.z,
-                0.038f, 0.035f, 0.034f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f,
+                0.039f, 0.036f, 0.034f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f,
                 3, 8, jFLo, coatMat, darkPointR, darkPointG, darkPointB
             )
             mb.addBoneTube(
                 fFetlock, fCoronet,
-                0.032f, 0.030f, 0.040f, 0.038f,
-                jFLo, jFLo, coatMat, darkPointR * 0.92f, darkPointG * 0.92f, darkPointB * 0.92f, rings = 3, segs = 10
+                0.032f, 0.030f, 0.042f, 0.039f,
+                jFLo, jFLo, coatMat, darkPointR * 0.90f, darkPointG * 0.90f, darkPointB * 0.90f, rings = 3, segs = 10
             )
             // Silky destrier fetlock feathering tuft cascading behind lower pastern
             mb.addBoneTube(
                 Vec3(fFetlock.x - 0.022f, fFetlock.y + 0.02f, fFetlock.z),
                 Vec3(fCoronet.x - 0.056f, 0.035f, fCoronet.z),
                 0.028f, 0.022f, 0.014f, 0.012f,
-                jFLo, jFLo, PbrMaterialBank.MAT_HORSEHAIR, maneR * 0.92f + 0.08f, maneG * 0.92f + 0.08f, maneB * 0.92f + 0.08f, rings = 2, segs = 6
+                jFLo, jFLo, PbrMaterialBank.MAT_HORSEHAIR, maneR * 0.90f + 0.06f, maneG * 0.90f + 0.06f, maneB * 0.90f + 0.06f, rings = 2, segs = 6
             )
             addHoof(mb, fCoronet, jFLo, matLeather, matIron)
 
-            // --- HIND LEG: broad sculpted haunch/thigh -> stifle -> tapering gaskin -> angular backward hock -> cannon -> fetlock -> sloped pastern -> hoof ---
-            val bHip = Vec3(-0.56f, 1.06f, zPos * 1.04f)
-            val bStifle = Vec3(-0.48f, 0.78f, zPos * 1.02f)
-            val bHock = Vec3(-0.74f, 0.49f, zPos)
+            // --- HIND LEG ---
+            val bHip = Vec3(-0.58f, 1.07f, zPos * 1.06f)
+            val bStifle = Vec3(-0.46f, 0.78f, zPos * 1.04f)
+            val bHock = Vec3(-0.76f, 0.49f, zPos)
             val bFetlock = Vec3(-0.70f, 0.17f, zPos)
-            val bCoronet = Vec3(-0.63f, 0.082f, zPos)
+            val bCoronet = Vec3(-0.625f, 0.082f, zPos)
 
+            // Muscular quarter/croup-thigh blend cap bridging hindleg seamlessly into rump
+            mb.addSculptedDome(
+                -0.62f, 1.06f, zPos * 1.12f,
+                0.205f * bulk, 0.215f * bulk, 0.128f * bulk, -1.2f, 1.2f, 0f, PI.toFloat() * 2f,
+                4, 12, jBUp, coatMat, coatR * 0.96f, coatG * 0.96f, coatB * 0.96f
+            )
             mb.addBoneTube(
                 bHip, bStifle,
-                0.156f * bulk, 0.128f * bulk, 0.104f * bulk, 0.088f * bulk,
-                jBUp, jBUp, coatMat, coatR, coatG, coatB, rings = 4, segs = 14, bulgeAtMid = 0.16f
+                0.165f * bulk, 0.132f * bulk, 0.106f * bulk, 0.088f * bulk,
+                jBUp, jBUp, coatMat, coatR, coatG, coatB, rings = 4, segs = 14, bulgeAtMid = 0.18f
             )
             mb.addBoneTube(
                 bStifle, bHock,
-                0.102f * bulk, 0.084f * bulk, 0.048f, 0.042f,
-                jBUp, jBLo, coatMat, coatR * 0.90f, coatG * 0.90f, coatB * 0.90f, rings = 5, segs = 12, bulgeAtMid = 0.12f
+                0.104f * bulk, 0.086f * bulk, 0.048f, 0.042f,
+                jBUp, jBLo, coatMat, coatR * 0.88f, coatG * 0.88f, coatB * 0.88f, rings = 5, segs = 12, bulgeAtMid = 0.13f
+            )
+            // Signature equine Achilles / gaskin tendon cord running cleanly to the point of the hock!
+            mb.addBoneTube(
+                Vec3(-0.72f, 0.84f, zPos * 1.02f),
+                Vec3(bHock.x - 0.022f, bHock.y + 0.020f, bHock.z),
+                0.024f, 0.018f, 0.018f, 0.014f,
+                jBUp, jBLo, coatMat, coatR * 0.80f, coatG * 0.78f, coatB * 0.78f, rings = 3, segs = 6
             )
             // Pointed backward-jutting equine hock joint
             mb.addSculptedDome(
-                bHock.x - 0.018f, bHock.y + 0.012f, bHock.z,
-                0.056f, 0.054f, 0.040f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f,
-                3, 10, jBLo, coatMat, coatR * 0.74f, coatG * 0.72f, coatB * 0.72f
+                bHock.x - 0.022f, bHock.y + 0.014f, bHock.z,
+                0.058f, 0.056f, 0.040f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f,
+                3, 10, jBLo, coatMat, coatR * 0.70f, coatG * 0.68f, coatB * 0.68f
             )
             mb.addBoneTube(
                 bHock, bFetlock,
-                0.041f, 0.036f, 0.031f, 0.029f,
+                0.040f, 0.036f, 0.030f, 0.028f,
                 jBLo, jBLo, coatMat, darkPointR * 1.18f, darkPointG * 1.18f, darkPointB * 1.18f, rings = 4, segs = 10
             )
             mb.addBoneTube(
                 Vec3(bHock.x - 0.026f, bHock.y - 0.02f, bHock.z),
-                Vec3(bFetlock.x - 0.022f, bFetlock.y + 0.02f, bFetlock.z),
+                Vec3(bFetlock.x - 0.023f, bFetlock.y + 0.02f, bFetlock.z),
                 0.016f, 0.012f, 0.013f, 0.011f,
-                jBLo, jBLo, coatMat, darkPointR * 0.94f, darkPointG * 0.94f, darkPointB * 0.94f, rings = 3, segs = 6
+                jBLo, jBLo, coatMat, darkPointR * 0.88f, darkPointG * 0.88f, darkPointB * 0.88f, rings = 3, segs = 6
             )
             mb.addSculptedDome(
                 bFetlock.x, bFetlock.y, bFetlock.z,
-                0.038f, 0.035f, 0.034f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f,
+                0.039f, 0.036f, 0.034f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f,
                 3, 8, jBLo, coatMat, darkPointR, darkPointG, darkPointB
             )
             mb.addBoneTube(
                 bFetlock, bCoronet,
-                0.032f, 0.030f, 0.040f, 0.038f,
-                jBLo, jBLo, coatMat, darkPointR * 0.92f, darkPointG * 0.92f, darkPointB * 0.92f, rings = 3, segs = 10
+                0.032f, 0.030f, 0.042f, 0.039f,
+                jBLo, jBLo, coatMat, darkPointR * 0.90f, darkPointG * 0.90f, darkPointB * 0.90f, rings = 3, segs = 10
             )
             mb.addBoneTube(
                 Vec3(bFetlock.x - 0.022f, bFetlock.y + 0.02f, bFetlock.z),
                 Vec3(bCoronet.x - 0.054f, 0.035f, bCoronet.z),
                 0.028f, 0.022f, 0.014f, 0.012f,
-                jBLo, jBLo, PbrMaterialBank.MAT_HORSEHAIR, maneR * 0.92f + 0.08f, maneG * 0.92f + 0.08f, maneB * 0.92f + 0.08f, rings = 2, segs = 6
+                jBLo, jBLo, PbrMaterialBank.MAT_HORSEHAIR, maneR * 0.90f + 0.06f, maneG * 0.90f + 0.06f, maneB * 0.90f + 0.06f, rings = 2, segs = 6
             )
             addHoof(mb, bCoronet, jBLo, matLeather, matIron)
         }
 
-        // 5) THICK QUILTED SADDLE SHABRACK PAD & DEEP HIGH-CANTLE MEDIEVAL WAR SADDLE (Images 2 & 3!)
-        // Soft draped quilted wool saddle-blanket (MAT_CLOTH receives subtle faction heraldry!)
+        // 5) THICK QUILTED SADDLE SHABRACK PAD & DEEP HIGH-CANTLE MEDIEVAL WAR SADDLE
         mb.addLoft(rings = 8, segs = 18, matLayer = matCloth, cr = 0.88f, cg = 0.84f, cb = 0.76f, capBottom = false, capTop = false) { t, a, out ->
-            val ca = cos(a); val sa = sin(a)
             val angSpan = (-0.30f + (a / (PI.toFloat() * 2f)) * (PI.toFloat() + 0.60f))
             val cs = cos(angSpan); val ss = sin(angSpan)
             val x = -0.44f + t * 0.84f
+            val quilt = sin(t * 22f) * sin(angSpan * 9f) * 0.005f
             out.x = x
-            out.y = 1.07f + ss * 0.305f - (-ss).coerceAtLeast(0f) * 0.14f
-            out.z = cs * 0.320f * bulk
-            out.nx = 0f; out.ny = ss * 0.7f; out.nz = cs
-            out.ao = 0.86f + ss * 0.10f
+            out.y = 1.07f + ss * (0.308f + quilt) - (-ss).coerceAtLeast(0f) * 0.145f
+            out.z = cs * (0.324f * bulk + quilt)
+            out.nx = 0f; out.ny = ss * 0.72f; out.nz = cs
+            out.ao = (0.76f + ss * 0.18f + sin(t * 22f) * sin(angSpan * 9f) * 0.06f).coerceIn(0.56f, 1.02f)
             out.j0 = jSpine; out.w0 = 1f
         }
         // Sculpted deep medieval leather war saddle with high supportive cantle & forward pommel bow
@@ -1571,12 +1691,15 @@ object MedievalCharacterSculptor {
             out.y = 1.32f + cantleRise + pommelRise + sa * 0.088f
             out.z = ca * seatWidth
             out.nx = (t - 0.5f) * 0.5f; out.ny = sa; out.nz = ca
-            out.ao = 0.78f + 0.22f * ((sa + 1f) * 0.5f)
+            out.ao = (0.64f + 0.34f * ((sa + 1f) * 0.5f)).coerceIn(0.52f, 1.02f)
             out.j0 = jSpine; out.w0 = 1f
         }
-        // Brass pommel & high cantle trim arcs
+        // Brass pommel & high cantle trim arcs + tack stud rivets
         mb.addSculptedDome(0.35f, 1.54f, 0f, 0.044f, 0.068f, 0.20f, -0.5f, 1.3f, 0f, PI.toFloat() * 2f, 3, 10, jSpine, matGold, 0.88f, 0.72f, 0.34f)
         mb.addSculptedDome(-0.35f, 1.56f, 0f, 0.046f, 0.074f, 0.23f, -0.5f, 1.3f, 0f, PI.toFloat() * 2f, 3, 10, jSpine, matGold, 0.88f, 0.72f, 0.34f)
+        for (ri in -2..2) {
+            mb.addSculptedDome(-0.382f, 1.55f - abs(ri) * 0.015f, ri * 0.065f, 0.010f, 0.010f, 0.010f, -1.2f, 1.2f, 0f, PI.toFloat() * 2f, 2, 5, jSpine, matGold, 0.94f, 0.80f, 0.40f)
+        }
         // Side leather saddle fenders/flaps & cinch girth belt
         for (side in intArrayOf(-1, 1)) {
             mb.addLoft(rings = 4, segs = 10, matLayer = matLeather, cr = 0.30f, cg = 0.20f, cb = 0.13f, capBottom = true, capTop = true) { t, a, out ->
@@ -1585,7 +1708,7 @@ object MedievalCharacterSculptor {
                 out.y = 1.24f - t * 0.34f
                 out.z = side * (0.312f * bulk + sa * 0.016f)
                 out.nx = 0f; out.ny = -0.15f; out.nz = side.toFloat()
-                out.ao = 0.86f - t * 0.16f; out.j0 = jSpine; out.w0 = 1f
+                out.ao = 0.84f - t * 0.24f; out.j0 = jSpine; out.w0 = 1f
             }
         }
         mb.addLoft(rings = 3, segs = 20, matLayer = matLeather, cr = 0.28f, cg = 0.19f, cb = 0.13f, capBottom = false, capTop = false) { t, a, out ->
@@ -1593,9 +1716,9 @@ object MedievalCharacterSculptor {
             out.x = 0.06f + t * 0.08f
             out.y = 1.03f + sa * 0.345f * bulk
             out.z = ca * 0.322f * bulk
-            out.nx = 0f; out.ny = sa; out.nz = ca; out.ao = 0.72f; out.j0 = jSpine; out.w0 = 1f
+            out.nx = 0f; out.ny = sa; out.nz = ca; out.ao = 0.62f; out.j0 = jSpine; out.w0 = 1f
         }
-        // Gilded saddle-blanket gold trim border, brass girth buckles & rolled canvas bedroll behind cantle
+        // Gilded saddle-blanket trim border, brass girth buckles & rolled canvas bedroll behind cantle
         for (side in intArrayOf(-1, 1)) {
             mb.addBoneTube(
                 Vec3(-0.42f, 0.89f, side * (0.318f * bulk)),
@@ -1640,21 +1763,26 @@ object MedievalCharacterSculptor {
         matHoof: Float,
         matShoe: Float
     ) {
-        // Coronet hair tuft rim + sloped dark keratin hoof wall grounded flush on y = 0 + forged steel horseshoe rim
+        // Coronet hair tuft rim + angled keratin hoof wall grounded flush on y = 0 + dark heel bulb + iron horseshoe rim
         mb.addBoneTube(
-            Vec3(coronet.x, coronet.y + 0.014f, coronet.z), Vec3(coronet.x + 0.005f, coronet.y - 0.004f, coronet.z),
-            0.046f, 0.044f, 0.044f, 0.042f,
-            joint, joint, matHoof, 0.22f, 0.19f, 0.17f, rings = 2, segs = 10
+            Vec3(coronet.x, coronet.y + 0.016f, coronet.z), Vec3(coronet.x + 0.006f, coronet.y - 0.004f, coronet.z),
+            0.048f, 0.045f, 0.045f, 0.043f,
+            joint, joint, matHoof, 0.20f, 0.17f, 0.15f, rings = 2, segs = 10
         )
         mb.addBoneTube(
-            coronet, Vec3(coronet.x + 0.026f, 0.012f, coronet.z),
-            0.042f, 0.040f, 0.060f, 0.056f,
-            joint, joint, matHoof, 0.12f, 0.11f, 0.10f, rings = 3, segs = 12
+            coronet, Vec3(coronet.x + 0.032f, 0.012f, coronet.z),
+            0.042f, 0.040f, 0.064f, 0.059f,
+            joint, joint, matHoof, 0.10f, 0.09f, 0.08f, rings = 3, segs = 12
+        )
+        mb.addSculptedDome(
+            coronet.x - 0.016f, 0.032f, coronet.z,
+            0.030f, 0.026f, 0.038f, -0.8f, 1.0f, 0f, PI.toFloat() * 2f,
+            2, 8, joint, matHoof, 0.13f, 0.11f, 0.10f
         )
         mb.addBoneTube(
-            Vec3(coronet.x + 0.026f, 0.013f, coronet.z), Vec3(coronet.x + 0.026f, 0.0f, coronet.z),
-            0.062f, 0.058f, 0.062f, 0.058f,
-            joint, joint, matShoe, 0.36f, 0.38f, 0.42f, rings = 2, segs = 10
+            Vec3(coronet.x + 0.032f, 0.013f, coronet.z), Vec3(coronet.x + 0.032f, 0.0f, coronet.z),
+            0.066f, 0.060f, 0.066f, 0.060f,
+            joint, joint, matShoe, 0.34f, 0.36f, 0.40f, rings = 2, segs = 10
         )
     }
 
