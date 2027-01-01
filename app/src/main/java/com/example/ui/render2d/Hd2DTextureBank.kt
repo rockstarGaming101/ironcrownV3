@@ -96,7 +96,32 @@ object Hd2DTextureBank {
         UNIT_BAT_FALXMAN(R.drawable.img_unit_bat_falxman, 440),
         UNIT_BAT_OATHSWORN(R.drawable.img_unit_bat_oathsworn, 460),
         UNIT_BAT_WILDLING(R.drawable.img_unit_bat_wildling, 430),
-        UNIT_BAT_RAIDER_CAV(R.drawable.img_unit_bat_raider_cav, 490)
+        UNIT_BAT_RAIDER_CAV(R.drawable.img_unit_bat_raider_cav, 490),
+        // Additional tier-specific cultural sprites (roster expanded to 74)
+        UNIT_BAT_VOLUNTEER(R.drawable.img_unit_bat_volunteer, 420),
+        UNIT_BAT_SCOUT(R.drawable.img_unit_bat_scout, 430),
+        UNIT_BAT_CLANWARRIOR(R.drawable.img_unit_bat_clanwarrior, 430),
+        UNIT_BAT_HORSEMAN(R.drawable.img_unit_bat_horseman, 490),
+        UNIT_MERC_WATCHMAN(R.drawable.img_unit_merc_watchman, 490),
+        UNIT_VLA_LEVY(R.drawable.img_unit_vla_levy, 420),
+        UNIT_VLA_LEVY_CROSSBOW(R.drawable.img_unit_vla_levy_crossbow, 430),
+        UNIT_VLA_SQUIRE(R.drawable.img_unit_vla_squire, 485),
+        UNIT_VLA_CHAMPION(R.drawable.img_unit_vla_champion, 505),
+        UNIT_EMP_INFANTRY(R.drawable.img_unit_emp_infantry, 430),
+        UNIT_EMP_TRAINED_INF(R.drawable.img_unit_emp_trained_inf, 440),
+        UNIT_EMP_ELITE_MENAVLIATON(R.drawable.img_unit_emp_elite_menavliaton, 460),
+        UNIT_EMP_ARCHER(R.drawable.img_unit_emp_archer, 430),
+        UNIT_EMP_HEAVY_HORSEMAN(R.drawable.img_unit_emp_heavy_horseman, 490),
+        UNIT_EMP_ELITE_CATAPHRACT(R.drawable.img_unit_emp_elite_cataphract, 510),
+        UNIT_STY_WOODSMAN(R.drawable.img_unit_sty_woodsman, 420),
+        UNIT_STY_ULFHEDNAR(R.drawable.img_unit_sty_ulfhednar, 445),
+        UNIT_STY_DRUZHINNIK_CHAMP(R.drawable.img_unit_sty_druzhinnik_champ, 510),
+        UNIT_KHU_RAIDER(R.drawable.img_unit_khu_raider, 490),
+        UNIT_KHU_SPEARMAN(R.drawable.img_unit_khu_spearman, 455),
+        UNIT_KHU_HORSE_ARCHER(R.drawable.img_unit_khu_horse_archer, 495),
+        UNIT_ASA_MAMLUKE_REGULAR(R.drawable.img_unit_asa_mamluke_regular, 495),
+        UNIT_ASA_MAMLUKE_AXEMAN(R.drawable.img_unit_asa_mamluke_axeman, 445),
+        UNIT_ASA_VANGUARD_FARIS(R.drawable.img_unit_asa_vanguard_faris, 510)
     }
 
     const val TILE_SIZE = 512
@@ -192,16 +217,27 @@ object Hd2DTextureBank {
                 prop == PropSprite.UNIT_HERO_LORD ||
                 prop == PropSprite.UNIT_HORSE_ARCHER ||
                 prop == PropSprite.UNIT_EMP_EQUITE ||
+                prop == PropSprite.UNIT_EMP_HEAVY_HORSEMAN ||
                 prop == PropSprite.UNIT_EMP_CATAPHRACT ||
+                prop == PropSprite.UNIT_EMP_ELITE_CATAPHRACT ||
                 prop == PropSprite.UNIT_EMP_BUCELLARII ||
+                prop == PropSprite.UNIT_VLA_SQUIRE ||
                 prop == PropSprite.UNIT_VLA_VANGUARD ||
+                prop == PropSprite.UNIT_VLA_CHAMPION ||
                 prop == PropSprite.UNIT_VLA_BANNER_KNIGHT ||
                 prop == PropSprite.UNIT_STY_DRUZHINNIK ||
+                prop == PropSprite.UNIT_STY_DRUZHINNIK_CHAMP ||
+                prop == PropSprite.UNIT_KHU_RAIDER ||
                 prop == PropSprite.UNIT_KHU_LANCER ||
+                prop == PropSprite.UNIT_KHU_HORSE_ARCHER ||
                 prop == PropSprite.UNIT_KHU_KHAN_GUARD ||
+                prop == PropSprite.UNIT_ASA_MAMLUKE_REGULAR ||
                 prop == PropSprite.UNIT_ASA_FARIS ||
+                prop == PropSprite.UNIT_ASA_VANGUARD_FARIS ||
                 prop == PropSprite.UNIT_ASA_MAMLUKE_CAV ||
-                prop == PropSprite.UNIT_BAT_RAIDER_CAV
+                prop == PropSprite.UNIT_BAT_RAIDER_CAV ||
+                prop == PropSprite.UNIT_BAT_HORSEMAN ||
+                prop == PropSprite.UNIT_MERC_WATCHMAN
             val isUnitSprite = prop.name.startsWith("UNIT_")
 
             for (i in pixels.indices) {

@@ -125,53 +125,77 @@ class Hd2DUnitSpritePainter {
         }
         val baseH = (when (prop) {
             Hd2DTextureBank.PropSprite.UNIT_HERO_LORD,
-            Hd2DTextureBank.PropSprite.UNIT_VLA_BANNER_KNIGHT -> 84f
+            Hd2DTextureBank.PropSprite.UNIT_VLA_BANNER_KNIGHT,
+            Hd2DTextureBank.PropSprite.UNIT_EMP_ELITE_CATAPHRACT,
+            Hd2DTextureBank.PropSprite.UNIT_STY_DRUZHINNIK_CHAMP,
+            Hd2DTextureBank.PropSprite.UNIT_ASA_VANGUARD_FARIS -> 84f
             Hd2DTextureBank.PropSprite.UNIT_EMP_CATAPHRACT,
+            Hd2DTextureBank.PropSprite.UNIT_VLA_CHAMPION,
             Hd2DTextureBank.PropSprite.UNIT_ASA_MAMLUKE_CAV,
             Hd2DTextureBank.PropSprite.UNIT_KHU_KHAN_GUARD -> 82f
             Hd2DTextureBank.PropSprite.UNIT_CAVALRY,
             Hd2DTextureBank.PropSprite.UNIT_VLA_VANGUARD,
             Hd2DTextureBank.PropSprite.UNIT_EMP_EQUITE,
+            Hd2DTextureBank.PropSprite.UNIT_EMP_HEAVY_HORSEMAN,
             Hd2DTextureBank.PropSprite.UNIT_EMP_BUCELLARII,
             Hd2DTextureBank.PropSprite.UNIT_STY_DRUZHINNIK,
             Hd2DTextureBank.PropSprite.UNIT_ASA_FARIS,
-            Hd2DTextureBank.PropSprite.UNIT_KHU_LANCER -> 78f
+            Hd2DTextureBank.PropSprite.UNIT_KHU_LANCER,
+            Hd2DTextureBank.PropSprite.UNIT_MERC_WATCHMAN -> 78f
+            Hd2DTextureBank.PropSprite.UNIT_VLA_SQUIRE,
+            Hd2DTextureBank.PropSprite.UNIT_KHU_RAIDER,
+            Hd2DTextureBank.PropSprite.UNIT_ASA_MAMLUKE_REGULAR -> 75f
             Hd2DTextureBank.PropSprite.UNIT_HORSE_ARCHER,
-            Hd2DTextureBank.PropSprite.UNIT_BAT_RAIDER_CAV -> 74f
+            Hd2DTextureBank.PropSprite.UNIT_KHU_HORSE_ARCHER,
+            Hd2DTextureBank.PropSprite.UNIT_BAT_RAIDER_CAV,
+            Hd2DTextureBank.PropSprite.UNIT_BAT_HORSEMAN -> 74f
             Hd2DTextureBank.PropSprite.UNIT_SPEARMAN,
             Hd2DTextureBank.PropSprite.UNIT_VLA_PIKEMAN,
             Hd2DTextureBank.PropSprite.UNIT_VLA_BILLMAN,
             Hd2DTextureBank.PropSprite.UNIT_EMP_MENAVLIATON,
+            Hd2DTextureBank.PropSprite.UNIT_EMP_ELITE_MENAVLIATON,
             Hd2DTextureBank.PropSprite.UNIT_STY_SPEARMAN,
             Hd2DTextureBank.PropSprite.UNIT_KHU_DARKHAN,
+            Hd2DTextureBank.PropSprite.UNIT_KHU_SPEARMAN,
             Hd2DTextureBank.PropSprite.UNIT_BAT_OATHSWORN -> 58f
             Hd2DTextureBank.PropSprite.UNIT_TWO_HANDED,
             Hd2DTextureBank.PropSprite.UNIT_VLA_VOULGIER,
             Hd2DTextureBank.PropSprite.UNIT_STY_BERSERKER,
+            Hd2DTextureBank.PropSprite.UNIT_STY_ULFHEDNAR,
             Hd2DTextureBank.PropSprite.UNIT_ASA_PALACE_GUARD,
+            Hd2DTextureBank.PropSprite.UNIT_ASA_MAMLUKE_AXEMAN,
             Hd2DTextureBank.PropSprite.UNIT_BAT_FALXMAN -> 57f
             Hd2DTextureBank.PropSprite.UNIT_INFANTRY,
             Hd2DTextureBank.PropSprite.UNIT_VLA_SERGEANT,
             Hd2DTextureBank.PropSprite.UNIT_EMP_LEGIONARY,
+            Hd2DTextureBank.PropSprite.UNIT_EMP_TRAINED_INF,
+            Hd2DTextureBank.PropSprite.UNIT_EMP_INFANTRY,
             Hd2DTextureBank.PropSprite.UNIT_EMP_VIGLA,
             Hd2DTextureBank.PropSprite.UNIT_STY_HUSCARL,
             Hd2DTextureBank.PropSprite.UNIT_STY_VARYAG,
             Hd2DTextureBank.PropSprite.UNIT_ASA_INFANTRY,
+            Hd2DTextureBank.PropSprite.UNIT_BAT_CLANWARRIOR,
             Hd2DTextureBank.PropSprite.UNIT_MERC_SELLSWORD -> 55f
             Hd2DTextureBank.PropSprite.UNIT_STY_SKIRMISHER,
             Hd2DTextureBank.PropSprite.UNIT_ASA_SKIRMISHER,
             Hd2DTextureBank.PropSprite.UNIT_BAT_WILDLING -> 53f
             Hd2DTextureBank.PropSprite.UNIT_PEASANT_RECRUIT,
             Hd2DTextureBank.PropSprite.UNIT_EMP_RECRUIT,
+            Hd2DTextureBank.PropSprite.UNIT_VLA_LEVY,
+            Hd2DTextureBank.PropSprite.UNIT_STY_WOODSMAN,
+            Hd2DTextureBank.PropSprite.UNIT_BAT_VOLUNTEER,
             Hd2DTextureBank.PropSprite.UNIT_KHU_NOMAD,
             Hd2DTextureBank.PropSprite.UNIT_ASA_TRIBESMAN -> 50f
             Hd2DTextureBank.PropSprite.UNIT_CROSSBOW,
+            Hd2DTextureBank.PropSprite.UNIT_VLA_LEVY_CROSSBOW,
             Hd2DTextureBank.PropSprite.UNIT_EMP_CROSSBOW,
             Hd2DTextureBank.PropSprite.UNIT_ARCHER,
+            Hd2DTextureBank.PropSprite.UNIT_EMP_ARCHER,
             Hd2DTextureBank.PropSprite.UNIT_EMP_PALATINE,
             Hd2DTextureBank.PropSprite.UNIT_STY_ARCHER,
             Hd2DTextureBank.PropSprite.UNIT_KHU_MARKSMAN,
             Hd2DTextureBank.PropSprite.UNIT_ASA_ARCHER,
+            Hd2DTextureBank.PropSprite.UNIT_BAT_SCOUT,
             Hd2DTextureBank.PropSprite.UNIT_BAT_FIANN,
             Hd2DTextureBank.PropSprite.UNIT_BANDIT_RAIDER -> 52f
             else -> 54f
@@ -206,14 +230,18 @@ class Hd2DUnitSpritePainter {
         val isTwoHanded = prop == Hd2DTextureBank.PropSprite.UNIT_TWO_HANDED ||
             prop == Hd2DTextureBank.PropSprite.UNIT_VLA_VOULGIER ||
             prop == Hd2DTextureBank.PropSprite.UNIT_STY_BERSERKER ||
+            prop == Hd2DTextureBank.PropSprite.UNIT_STY_ULFHEDNAR ||
             prop == Hd2DTextureBank.PropSprite.UNIT_ASA_PALACE_GUARD ||
+            prop == Hd2DTextureBank.PropSprite.UNIT_ASA_MAMLUKE_AXEMAN ||
             prop == Hd2DTextureBank.PropSprite.UNIT_BAT_FALXMAN
         val isPolearmThrust = prop == Hd2DTextureBank.PropSprite.UNIT_SPEARMAN ||
             prop == Hd2DTextureBank.PropSprite.UNIT_VLA_PIKEMAN ||
             prop == Hd2DTextureBank.PropSprite.UNIT_VLA_BILLMAN ||
             prop == Hd2DTextureBank.PropSprite.UNIT_EMP_MENAVLIATON ||
+            prop == Hd2DTextureBank.PropSprite.UNIT_EMP_ELITE_MENAVLIATON ||
             prop == Hd2DTextureBank.PropSprite.UNIT_STY_SPEARMAN ||
             prop == Hd2DTextureBank.PropSprite.UNIT_KHU_DARKHAN ||
+            prop == Hd2DTextureBank.PropSprite.UNIT_KHU_SPEARMAN ||
             prop == Hd2DTextureBank.PropSprite.UNIT_BAT_OATHSWORN
         val isThrowSwing = u.lastAttackWasThrow && swingT > 0.01f
         val isBowUnit = u.isRanged && !u.isCrossbow
@@ -317,15 +345,23 @@ class Hd2DUnitSpritePainter {
         spritePaint.colorFilter = null
         spritePaint.alpha = 255
 
-        // Fluttering faction heraldic pennant flying from cavalry lance tip!
+        // Fluttering faction heraldic pennant flying from cavalry lance tip
+        // (skip sprites whose painted artwork already includes a lance pennant)
         if (prop == Hd2DTextureBank.PropSprite.UNIT_CAVALRY ||
             prop == Hd2DTextureBank.PropSprite.UNIT_VLA_BANNER_KNIGHT ||
             prop == Hd2DTextureBank.PropSprite.UNIT_VLA_VANGUARD ||
+            prop == Hd2DTextureBank.PropSprite.UNIT_VLA_SQUIRE ||
             prop == Hd2DTextureBank.PropSprite.UNIT_EMP_EQUITE ||
+            prop == Hd2DTextureBank.PropSprite.UNIT_EMP_HEAVY_HORSEMAN ||
             prop == Hd2DTextureBank.PropSprite.UNIT_EMP_CATAPHRACT ||
             prop == Hd2DTextureBank.PropSprite.UNIT_STY_DRUZHINNIK ||
+            prop == Hd2DTextureBank.PropSprite.UNIT_STY_DRUZHINNIK_CHAMP ||
+            prop == Hd2DTextureBank.PropSprite.UNIT_KHU_RAIDER ||
             prop == Hd2DTextureBank.PropSprite.UNIT_KHU_LANCER ||
-            prop == Hd2DTextureBank.PropSprite.UNIT_ASA_FARIS
+            prop == Hd2DTextureBank.PropSprite.UNIT_ASA_FARIS ||
+            prop == Hd2DTextureBank.PropSprite.UNIT_ASA_VANGUARD_FARIS ||
+            prop == Hd2DTextureBank.PropSprite.UNIT_BAT_HORSEMAN ||
+            prop == Hd2DTextureBank.PropSprite.UNIT_MERC_WATCHMAN
         ) {
             val tipX = drawW * 0.42f + anchorShiftX
             val tipY = -drawH * 0.85f + 2f
@@ -798,10 +834,10 @@ class Hd2DUnitSpritePainter {
                 isPlayer -> Hd2DTextureBank.PropSprite.UNIT_HERO_LORD
                 isBandit -> Hd2DTextureBank.PropSprite.UNIT_PEASANT_RECRUIT
                 isLordCommander -> when (culture) {
-                    CultureId.EMPIRE -> Hd2DTextureBank.PropSprite.UNIT_EMP_CATAPHRACT
-                    CultureId.STYRGJA -> Hd2DTextureBank.PropSprite.UNIT_STY_DRUZHINNIK
+                    CultureId.EMPIRE -> Hd2DTextureBank.PropSprite.UNIT_EMP_ELITE_CATAPHRACT
+                    CultureId.STYRGJA -> Hd2DTextureBank.PropSprite.UNIT_STY_DRUZHINNIK_CHAMP
                     CultureId.KHUZAAR -> Hd2DTextureBank.PropSprite.UNIT_KHU_KHAN_GUARD
-                    CultureId.ASARAI -> Hd2DTextureBank.PropSprite.UNIT_ASA_MAMLUKE_CAV
+                    CultureId.ASARAI -> Hd2DTextureBank.PropSprite.UNIT_ASA_VANGUARD_FARIS
                     CultureId.BATTANIA -> Hd2DTextureBank.PropSprite.UNIT_BAT_RAIDER_CAV
                     CultureId.VLANDIR, null -> Hd2DTextureBank.PropSprite.UNIT_VLA_BANNER_KNIGHT
                 }
@@ -852,7 +888,7 @@ class Hd2DUnitSpritePainter {
 
     /**
      * Resolves all 115 Bannerlord troops across every culture, tier, weapon class, and role
-     * to our 50 unique hand-painted HD cultural & troop-specific unit sprites.
+     * to our 74 unique hand-painted HD cultural & troop-specific unit sprites.
      */
     private fun resolveBattleUnitSprite(u: BattleUnit): Hd2DTextureBank.PropSprite {
         val id = u.troopId.lowercase()
@@ -864,59 +900,79 @@ class Hd2DUnitSpritePainter {
             // Empire
             "emp_recruit" -> return Hd2DTextureBank.PropSprite.UNIT_EMP_RECRUIT
             "emp_vigla_recruit" -> return Hd2DTextureBank.PropSprite.UNIT_EMP_VIGLA
-            "emp_equite", "emp_heavy_horseman" -> return Hd2DTextureBank.PropSprite.UNIT_EMP_EQUITE
-            "emp_cataphract", "emp_elite_cataphract" -> return Hd2DTextureBank.PropSprite.UNIT_EMP_CATAPHRACT
-            "emp_infantry", "emp_trained_inf", "emp_vet_infantry", "emp_legionary" -> return Hd2DTextureBank.PropSprite.UNIT_EMP_LEGIONARY
-            "emp_menavliaton", "emp_elite_menavliaton" -> return Hd2DTextureBank.PropSprite.UNIT_EMP_MENAVLIATON
-            "emp_archer", "emp_trained_archer", "emp_vet_archer", "emp_palatine" -> return Hd2DTextureBank.PropSprite.UNIT_EMP_PALATINE
+            "emp_equite" -> return Hd2DTextureBank.PropSprite.UNIT_EMP_EQUITE
+            "emp_heavy_horseman" -> return Hd2DTextureBank.PropSprite.UNIT_EMP_HEAVY_HORSEMAN
+            "emp_cataphract" -> return Hd2DTextureBank.PropSprite.UNIT_EMP_CATAPHRACT
+            "emp_elite_cataphract" -> return Hd2DTextureBank.PropSprite.UNIT_EMP_ELITE_CATAPHRACT
+            "emp_infantry" -> return Hd2DTextureBank.PropSprite.UNIT_EMP_INFANTRY
+            "emp_trained_inf" -> return Hd2DTextureBank.PropSprite.UNIT_EMP_TRAINED_INF
+            "emp_vet_infantry", "emp_legionary" -> return Hd2DTextureBank.PropSprite.UNIT_EMP_LEGIONARY
+            "emp_menavliaton" -> return Hd2DTextureBank.PropSprite.UNIT_EMP_MENAVLIATON
+            "emp_elite_menavliaton" -> return Hd2DTextureBank.PropSprite.UNIT_EMP_ELITE_MENAVLIATON
+            "emp_archer", "emp_trained_archer" -> return Hd2DTextureBank.PropSprite.UNIT_EMP_ARCHER
+            "emp_vet_archer", "emp_palatine" -> return Hd2DTextureBank.PropSprite.UNIT_EMP_PALATINE
             "emp_crossbowman", "emp_vet_crossbow", "emp_sergeant_crossbow" -> return Hd2DTextureBank.PropSprite.UNIT_EMP_CROSSBOW
             "emp_bucellarii" -> return Hd2DTextureBank.PropSprite.UNIT_EMP_BUCELLARII
             // Vlandia
-            "vla_levy" -> return Hd2DTextureBank.PropSprite.UNIT_PEASANT_RECRUIT
+            "vla_levy" -> return Hd2DTextureBank.PropSprite.UNIT_VLA_LEVY
             "vla_footman", "vla_spearman" -> return Hd2DTextureBank.PropSprite.UNIT_SPEARMAN
             "vla_pikeman" -> return Hd2DTextureBank.PropSprite.UNIT_VLA_PIKEMAN
             "vla_billman" -> return Hd2DTextureBank.PropSprite.UNIT_VLA_BILLMAN
             "vla_voulgier" -> return Hd2DTextureBank.PropSprite.UNIT_VLA_VOULGIER
             "vla_infantry", "vla_swordsman" -> return Hd2DTextureBank.PropSprite.UNIT_INFANTRY
             "vla_sergeant" -> return Hd2DTextureBank.PropSprite.UNIT_VLA_SERGEANT
-            "vla_levy_crossbow", "vla_crossbowman", "vla_hardened_crossbow", "vla_crossbow" -> return Hd2DTextureBank.PropSprite.UNIT_CROSSBOW
-            "vla_squire", "vla_gallant", "vla_light_cav" -> return Hd2DTextureBank.PropSprite.UNIT_VLA_VANGUARD
-            "vla_knight", "vla_champion" -> return Hd2DTextureBank.PropSprite.UNIT_CAVALRY
+            "vla_levy_crossbow" -> return Hd2DTextureBank.PropSprite.UNIT_VLA_LEVY_CROSSBOW
+            "vla_crossbowman", "vla_hardened_crossbow", "vla_crossbow" -> return Hd2DTextureBank.PropSprite.UNIT_CROSSBOW
+            "vla_squire" -> return Hd2DTextureBank.PropSprite.UNIT_VLA_SQUIRE
+            "vla_gallant", "vla_light_cav" -> return Hd2DTextureBank.PropSprite.UNIT_VLA_VANGUARD
+            "vla_knight" -> return Hd2DTextureBank.PropSprite.UNIT_CAVALRY
+            "vla_champion" -> return Hd2DTextureBank.PropSprite.UNIT_VLA_CHAMPION
             "vla_banner_knight" -> return Hd2DTextureBank.PropSprite.UNIT_VLA_BANNER_KNIGHT
             // Sturgia
-            "sty_woodsman" -> return Hd2DTextureBank.PropSprite.UNIT_PEASANT_RECRUIT
+            "sty_woodsman" -> return Hd2DTextureBank.PropSprite.UNIT_STY_WOODSMAN
             "sty_warrior", "sty_soldier", "sty_varyag_youth", "sty_varyag_vet" -> return Hd2DTextureBank.PropSprite.UNIT_STY_VARYAG
             "sty_axeman", "sty_huscarl" -> return Hd2DTextureBank.PropSprite.UNIT_STY_HUSCARL
             "sty_spearman", "sty_heavy_spearman" -> return Hd2DTextureBank.PropSprite.UNIT_STY_SPEARMAN
             "sty_brigand" -> return Hd2DTextureBank.PropSprite.UNIT_STY_SKIRMISHER
-            "sty_ulfhednar", "sty_berserker" -> return Hd2DTextureBank.PropSprite.UNIT_STY_BERSERKER
+            "sty_ulfhednar" -> return Hd2DTextureBank.PropSprite.UNIT_STY_ULFHEDNAR
+            "sty_berserker" -> return Hd2DTextureBank.PropSprite.UNIT_STY_BERSERKER
             "sty_skirmisher", "sty_archer", "sty_hunter_archer" -> return Hd2DTextureBank.PropSprite.UNIT_STY_ARCHER
-            "sty_druzhinnik", "sty_raider_cav" -> return Hd2DTextureBank.PropSprite.UNIT_STY_DRUZHINNIK
+            "sty_druzhinnik" -> return Hd2DTextureBank.PropSprite.UNIT_STY_DRUZHINNIK
+            "sty_raider_cav" -> return Hd2DTextureBank.PropSprite.UNIT_STY_DRUZHINNIK_CHAMP
             // Khuzait
             "khu_nomad", "khu_tribal_warrior", "khu_tribesman" -> return Hd2DTextureBank.PropSprite.UNIT_KHU_NOMAD
-            "khu_spearman", "khu_darkhan" -> return Hd2DTextureBank.PropSprite.UNIT_KHU_DARKHAN
-            "khu_raider", "khu_horseman", "khu_heavy_lancer" -> return Hd2DTextureBank.PropSprite.UNIT_KHU_LANCER
+            "khu_spearman" -> return Hd2DTextureBank.PropSprite.UNIT_KHU_SPEARMAN
+            "khu_darkhan" -> return Hd2DTextureBank.PropSprite.UNIT_KHU_DARKHAN
+            "khu_raider" -> return Hd2DTextureBank.PropSprite.UNIT_KHU_RAIDER
+            "khu_horseman", "khu_heavy_lancer" -> return Hd2DTextureBank.PropSprite.UNIT_KHU_LANCER
             "khu_hunter", "khu_marksman" -> return Hd2DTextureBank.PropSprite.UNIT_KHU_MARKSMAN
-            "khu_raider_ha", "khu_heavy_ha", "khu_noble_son", "khu_qangli", "khu_torguud" -> return Hd2DTextureBank.PropSprite.UNIT_HORSE_ARCHER
+            "khu_raider_ha", "khu_noble_son", "khu_qangli" -> return Hd2DTextureBank.PropSprite.UNIT_KHU_HORSE_ARCHER
+            "khu_heavy_ha", "khu_torguud" -> return Hd2DTextureBank.PropSprite.UNIT_HORSE_ARCHER
             "khu_kheshig", "khu_khan_guard" -> return Hd2DTextureBank.PropSprite.UNIT_KHU_KHAN_GUARD
             // Aserai
             "asa_tribesman", "asa_footman" -> return Hd2DTextureBank.PropSprite.UNIT_ASA_TRIBESMAN
             "asa_infantry", "asa_vet_infantry", "asa_mamluke_soldier" -> return Hd2DTextureBank.PropSprite.UNIT_ASA_INFANTRY
             "asa_skirmisher", "asa_veteran_skirmisher" -> return Hd2DTextureBank.PropSprite.UNIT_ASA_SKIRMISHER
             "asa_archer_t3", "asa_archer_t4", "asa_archer" -> return Hd2DTextureBank.PropSprite.UNIT_ASA_ARCHER
-            "asa_mamluke_axeman", "asa_mamluke_guard", "asa_palace_guard" -> return Hd2DTextureBank.PropSprite.UNIT_ASA_PALACE_GUARD
-            "asa_mamluke_regular", "asa_mamluke" -> return Hd2DTextureBank.PropSprite.UNIT_ASA_MAMLUKE_CAV
-            "asa_youth", "asa_tribal_horse", "asa_faris", "asa_vet_faris", "asa_vanguard_faris" -> return Hd2DTextureBank.PropSprite.UNIT_ASA_FARIS
+            "asa_mamluke_axeman" -> return Hd2DTextureBank.PropSprite.UNIT_ASA_MAMLUKE_AXEMAN
+            "asa_mamluke_guard", "asa_palace_guard" -> return Hd2DTextureBank.PropSprite.UNIT_ASA_PALACE_GUARD
+            "asa_mamluke_regular" -> return Hd2DTextureBank.PropSprite.UNIT_ASA_MAMLUKE_REGULAR
+            "asa_mamluke" -> return Hd2DTextureBank.PropSprite.UNIT_ASA_MAMLUKE_CAV
+            "asa_youth", "asa_tribal_horse", "asa_faris", "asa_vet_faris" -> return Hd2DTextureBank.PropSprite.UNIT_ASA_FARIS
+            "asa_vanguard_faris" -> return Hd2DTextureBank.PropSprite.UNIT_ASA_VANGUARD_FARIS
             // Battania
-            "bat_volunteer" -> return Hd2DTextureBank.PropSprite.UNIT_PEASANT_RECRUIT
-            "bat_clanwarrior", "bat_trained_warrior", "bat_picked_warrior", "bat_oathsworn" -> return Hd2DTextureBank.PropSprite.UNIT_BAT_OATHSWORN
+            "bat_volunteer" -> return Hd2DTextureBank.PropSprite.UNIT_BAT_VOLUNTEER
+            "bat_clanwarrior" -> return Hd2DTextureBank.PropSprite.UNIT_BAT_CLANWARRIOR
+            "bat_trained_warrior", "bat_picked_warrior", "bat_oathsworn" -> return Hd2DTextureBank.PropSprite.UNIT_BAT_OATHSWORN
             "bat_skirmisher", "bat_woodrunner", "bat_wildling" -> return Hd2DTextureBank.PropSprite.UNIT_BAT_WILDLING
             "bat_falx", "bat_vet_falx" -> return Hd2DTextureBank.PropSprite.UNIT_BAT_FALXMAN
-            "bat_scout", "bat_highborn_youth", "bat_highborn_warrior", "bat_hero", "bat_fiann", "bat_fiann_champion" -> return Hd2DTextureBank.PropSprite.UNIT_BAT_FIANN
-            "bat_raider", "bat_horseman" -> return Hd2DTextureBank.PropSprite.UNIT_BAT_RAIDER_CAV
+            "bat_scout" -> return Hd2DTextureBank.PropSprite.UNIT_BAT_SCOUT
+            "bat_highborn_youth", "bat_highborn_warrior", "bat_hero", "bat_fiann", "bat_fiann_champion" -> return Hd2DTextureBank.PropSprite.UNIT_BAT_FIANN
+            "bat_raider" -> return Hd2DTextureBank.PropSprite.UNIT_BAT_RAIDER_CAV
+            "bat_horseman" -> return Hd2DTextureBank.PropSprite.UNIT_BAT_HORSEMAN
             // Mercenaries & Bandits
             "merc_sellsword" -> return Hd2DTextureBank.PropSprite.UNIT_MERC_SELLSWORD
-            "merc_watchman" -> return Hd2DTextureBank.PropSprite.UNIT_VLA_VANGUARD
+            "merc_watchman" -> return Hd2DTextureBank.PropSprite.UNIT_MERC_WATCHMAN
             "bandit_looter" -> return Hd2DTextureBank.PropSprite.UNIT_PEASANT_RECRUIT
             "bandit_raider" -> return Hd2DTextureBank.PropSprite.UNIT_BANDIT_RAIDER
         }
