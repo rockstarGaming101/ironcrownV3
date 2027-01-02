@@ -964,6 +964,7 @@ object BattleEngine {
         val newUnits = state.units.toMutableList()
         val newProjectiles = state.projectiles.toMutableList()
         val newParticles = state.particles.toMutableList()
+        val newImpactFx = state.impactFx.toMutableList()
         val newPops = state.damagePops.toMutableList()
         val killFeed = state.killFeed.toMutableList()
         var gate = state.siegeGate
@@ -1010,6 +1011,16 @@ object BattleEngine {
                     isCrossbowBolt = hero.isCrossbow,
                     armorPierce = if (hero.isCrossbow) 0.35f else 0f
                 )
+            )
+            spawnImpactFx(
+                newImpactFx,
+                hero.x + cos(hero.facingAngle) * 20f,
+                hero.y + sin(hero.facingAngle) * 20f,
+                hero.facingAngle,
+                if (hero.isCrossbow) CombatFxKind.CROSSBOW_SNAP else CombatFxKind.ARROW_RELEASE,
+                if (hero.isCrossbow) 0xFFFFEA98L else 0xFFF4F7FFL,
+                0.22f,
+                22f
             )
         } else {
             // Directional Bannerlord weapon arcs: Polearm thrust, 2H 2-target cleave, or 1H crisp front duel!
@@ -1091,7 +1102,29 @@ object BattleEngine {
                 )
                 val mitigated = hit.damage
                 val nextHp = target.hp - mitigated
-                spawnSparks(newParticles, target.x, target.y, if (targetBlocked) 0xFFF3D58DL else 0xFFB82B2BL, if (targetBlocked) 4 else 5)
+                spawnSparks(
+                    newParticles,
+                    target.x,
+                    target.y,
+                    if (targetBlocked) 0xFFFFE58FL else if (isGallopCharge || hero.weaponKind == WeaponKind.TWO_HANDED) 0xFFFFCA62L else 0xFFF4F7FFL,
+                    if (targetBlocked) 6 else 7
+                )
+                spawnImpactFx(
+                    newImpactFx,
+                    target.x,
+                    target.y,
+                    atan2(target.y - hero.y, target.x - hero.x),
+                    when {
+                        targetBlocked -> CombatFxKind.SHIELD_BLOCK
+                        isGallopCharge -> CombatFxKind.LANCE_IMPACT
+                        hero.weaponKind == WeaponKind.TWO_HANDED -> CombatFxKind.HEAVY_CLEAVE
+                        hero.weaponKind == WeaponKind.POLEARM -> CombatFxKind.PIKE_THRUST
+                        else -> CombatFxKind.MELEE_SLASH
+                    },
+                    if (targetBlocked) 0xFFFFE47AL else if (isGallopCharge || hero.weaponKind == WeaponKind.TWO_HANDED) 0xFFFFC95EL else 0xFFEAF4FFL,
+                    if (targetBlocked) 0.30f else if (isGallopCharge) 0.32f else 0.28f,
+                    if (isGallopCharge) 42f else if (hero.weaponKind == WeaponKind.TWO_HANDED) 38f else 28f
+                )
                 val speedPct = ((speedBonus - 1f) * 100f).roundToInt()
                 val label = when {
                     targetBlocked && mitigated < 2f -> "BLOCKED"
@@ -1179,12 +1212,15 @@ object BattleEngine {
             isRanged = nextRanged,
             attackCooldown = cooldown,
             swingAnimTimer = swingDur,
-            lastAttackWasThrow = false
+            swingDuration = swingDur,
+            lastAttackWasThrow = false,
+            lastShotAngle = hero.facingAngle
         )
         return state.copy(
             units = newUnits,
             projectiles = newProjectiles,
-            particles = newParticles.takeLast(90),
+            particles = newParticles.takeLast(120),
+            impactFx = newImpactFx.takeLast(72),
             damagePops = newPops.takeLast(24),
             siegeGate = gate,
             screenShakeTimer = shake,
@@ -1205,6 +1241,7 @@ object BattleEngine {
         val newUnits = state.units.toMutableList()
         val newProjectiles = state.projectiles.toMutableList()
         val newParticles = state.particles.toMutableList()
+        val newImpactFx = state.impactFx.toMutableList()
         val newPops = state.damagePops.toMutableList()
         val killFeed = state.killFeed.toMutableList()
         var gate = state.siegeGate
@@ -1234,6 +1271,16 @@ object BattleEngine {
                     isCrossbowBolt = hero.isCrossbow,
                     armorPierce = if (hero.isCrossbow) 0.45f else 0.22f
                 )
+            )
+            spawnImpactFx(
+                newImpactFx,
+                hero.x + cos(ang) * 22f,
+                hero.y + sin(ang) * 22f,
+                ang,
+                if (hero.isCrossbow) CombatFxKind.CROSSBOW_SNAP else CombatFxKind.ARROW_RELEASE,
+                0xFFFFE57CL,
+                0.28f,
+                28f
             )
             newPops.add(DamagePop("PIERCING SHOT!", hero.x, hero.y - 26f, 0xFFF3D58DL))
         } else {
@@ -1272,7 +1319,17 @@ object BattleEngine {
                 val dirY = if (d > 1f) (target.y - hero.y) / d else sin(hero.facingAngle)
                 val px = (target.x + dirX * 36f).coerceIn(30f, state.arenaWidth - 30f)
                 val py = (target.y + dirY * 36f).coerceIn(30f, state.arenaHeight - 30f)
-                spawnSparks(newParticles, target.x, target.y, 0xFFD9A64AL, 7)
+                spawnSparks(newParticles, target.x, target.y, 0xFFFFDF74L, 9)
+                spawnImpactFx(
+                    newImpactFx,
+                    target.x,
+                    target.y,
+                    hero.facingAngle,
+                    CombatFxKind.CHARGE_IMPACT,
+                    0xFFFFD86CL,
+                    0.34f,
+                    40f
+                )
                 newPops.add(DamagePop("GUARD BREAK -${staggerDmg.toInt()}!", target.x, target.y - 24f, 0xFFFFD166L))
                 if (nextHp <= 0f) {
                     val slain = target.isCommanderLord && state.battleType != BattleType.TOURNAMENT && Random.nextFloat() < 0.14f
@@ -1303,11 +1360,12 @@ object BattleEngine {
             }
         }
 
-        newUnits[heroIdx] = hero.copy(ammo = nextAmmo, attackCooldown = 0.45f, swingAnimTimer = 0.54f)
+        newUnits[heroIdx] = hero.copy(ammo = nextAmmo, attackCooldown = 0.45f, swingAnimTimer = 0.54f, swingDuration = 0.54f, lastShotAngle = hero.facingAngle)
         return state.copy(
             units = newUnits,
             projectiles = newProjectiles,
-            particles = newParticles.takeLast(90),
+            particles = newParticles.takeLast(120),
+            impactFx = newImpactFx.takeLast(72),
             damagePops = newPops.takeLast(24),
             siegeGate = gate,
             heroSpecialCooldown = 5.0f,
@@ -1437,10 +1495,10 @@ object BattleEngine {
 
     private fun spawnSparks(list: MutableList<BattleParticle>, x: Float, y: Float, colorHex: Long, count: Int) {
         repeat(count) {
-            if (list.size >= 96) return
+            if (list.size >= 120) return
             val ang = Random.nextFloat() * 2f * PI.toFloat()
-            val spd = 45f + Random.nextFloat() * 110f
-            val life = 0.25f + Random.nextFloat() * 0.25f
+            val spd = 72f + Random.nextFloat() * 145f
+            val life = 0.24f + Random.nextFloat() * 0.24f
             list.add(
                 BattleParticle(
                     x = x,
@@ -1448,12 +1506,37 @@ object BattleEngine {
                     vx = cos(ang) * spd,
                     vy = sin(ang) * spd,
                     colorHex = colorHex,
-                    radius = 3.4f + Random.nextFloat() * 3.2f,
+                    radius = 3.2f + Random.nextFloat() * 3.0f,
                     life = life,
                     maxLife = life
                 )
             )
         }
+    }
+
+    private fun spawnImpactFx(
+        list: MutableList<BattleImpactFx>,
+        x: Float,
+        y: Float,
+        angle: Float,
+        kind: CombatFxKind,
+        colorHex: Long,
+        duration: Float,
+        radius: Float
+    ) {
+        if (list.size >= 72) return
+        list.add(
+            BattleImpactFx(
+                x = x,
+                y = y,
+                angle = angle,
+                kind = kind,
+                colorHex = colorHex,
+                life = duration,
+                maxLife = duration,
+                radius = radius
+            )
+        )
     }
 
     private fun spawnDust(list: MutableList<BattleParticle>, x: Float, y: Float, count: Int) {
@@ -1583,7 +1666,27 @@ object BattleEngine {
             ArrayList<BattleParticle>(state.particles.size).apply {
                 for (pt in state.particles) {
                     val rem = pt.life - dt
-                    if (rem > 0f) add(pt.copy(x = pt.x + pt.vx * dt, y = pt.y + pt.vy * dt, life = rem))
+                    if (rem > 0f) add(pt.copy(x = pt.x + pt.vx * dt, y = pt.y + pt.vy * dt, vx = pt.vx * (1f - 2.1f * dt).coerceAtLeast(0.5f), vy = pt.vy * (1f - 2.1f * dt).coerceAtLeast(0.5f), life = rem))
+                }
+            }
+        }
+        val nextImpactFx = if (state.impactFx.isEmpty()) {
+            mutableListOf()
+        } else {
+            ArrayList<BattleImpactFx>(state.impactFx.size).apply {
+                for (fx in state.impactFx) {
+                    val rem = fx.life - dt
+                    if (rem > 0f) add(fx.copy(life = rem))
+                }
+            }
+        }
+        val nextStuckProjectiles = if (state.stuckProjectiles.isEmpty()) {
+            mutableListOf()
+        } else {
+            ArrayList<StuckProjectile>(state.stuckProjectiles.size).apply {
+                for (sp in state.stuckProjectiles) {
+                    val rem = sp.life - dt
+                    if (rem > 0f) add(sp.copy(life = rem, wobbleTimer = (sp.wobbleTimer - dt).coerceAtLeast(0f)))
                 }
             }
         }
@@ -1803,6 +1906,7 @@ object BattleEngine {
             var facing = u.facingAngle
             var usedAttack = false
             var threwJavelin = false
+            var shotAng = u.lastShotAngle
             var curAmmo = u.ammo
             var curThrowAmmo = u.throwingAmmo
             var curRanged = u.isRanged
@@ -2038,10 +2142,11 @@ object BattleEngine {
                             pan = spatialPan(listenerX, u.x)
                         )
                         combatAudioHits++
-                        val javSpeed = 455f
+                        val javSpeed = 465f
                         val ang = facing + (Random.nextFloat() - 0.5f) * 0.095f
-                        val flightTime = (dist / javSpeed).coerceIn(0.10f, 0.65f)
-                        val javVz = (110f * flightTime + 4f).coerceIn(16f, 82f)
+                        shotAng = ang
+                        val flightTime = (dist / javSpeed).coerceIn(0.10f, 0.68f)
+                        val javVz = (112f * flightTime + 4f).coerceIn(18f, 82f)
                         projectiles.add(
                             BattleProjectile(
                                 id = nextProjectileId("j"),
@@ -2051,15 +2156,25 @@ object BattleEngine {
                                 vx = cos(ang) * javSpeed,
                                 vy = sin(ang) * javSpeed,
                                 damage = u.attack * 1.15f,
-                                lifeRemaining = flightTime + 0.35f,
+                                lifeRemaining = flightTime + 0.40f,
                                 startX = u.x,
                                 startY = u.y,
-                                zHeight = if (u.isMounted) 19f else 14f,
+                                zHeight = if (u.isMounted) 20f else 15f,
                                 vz = javVz,
                                 teamId = u.teamId,
                                 isJavelin = true,
                                 armorPierce = 0.22f
                             )
+                        )
+                        spawnImpactFx(
+                            nextImpactFx,
+                            u.x + cos(ang) * 14f,
+                            u.y + sin(ang) * 14f,
+                            ang,
+                            CombatFxKind.ARROW_RELEASE,
+                            0xFFF6F2E4L,
+                            0.20f,
+                            18f
                         )
                     }
 
@@ -2089,8 +2204,9 @@ object BattleEngine {
                             val haSkillBonus = if (u.isMounted && u.isPlayerTeam && u.tier >= 4) 0.075f else 0.125f
                             val spread = (Random.nextFloat() - 0.5f) * (if (u.isCrossbow) 0.068f else haSkillBonus)
                             val ang = facing + spread
-                            val flightTime = (dist / projSpeed).coerceIn(0.10f, 1.0f)
-                            val arcVz = (110f * flightTime + (if (u.isCrossbow) 2f else 6f)).coerceIn(18f, 118f)
+                            shotAng = ang
+                            val flightTime = (dist / projSpeed).coerceIn(0.10f, 1.05f)
+                            val arcVz = (110f * flightTime + (if (u.isCrossbow) 2f else 6f)).coerceIn(20f, 122f)
                             projectiles.add(
                                 BattleProjectile(
                                     id = nextProjectileId("p"),
@@ -2100,16 +2216,26 @@ object BattleEngine {
                                     vx = cos(ang) * projSpeed,
                                     vy = sin(ang) * projSpeed,
                                     damage = u.attack * atkBuff,
-                                    lifeRemaining = flightTime + 0.38f,
+                                    lifeRemaining = flightTime + 0.45f,
                                     startX = u.x,
                                     startY = u.y,
-                                    zHeight = if (u.isMounted) 19f else 14f,
+                                    zHeight = if (u.isMounted) 20f else 15f,
                                     vz = arcVz,
                                     teamId = u.teamId,
                                     isJavelin = false,
                                     isCrossbowBolt = u.isCrossbow,
                                     armorPierce = if (u.isCrossbow) 0.35f else 0f
                                 )
+                            )
+                            spawnImpactFx(
+                                nextImpactFx,
+                                u.x + cos(ang) * 16f,
+                                u.y + sin(ang) * 16f,
+                                ang,
+                                if (u.isCrossbow) CombatFxKind.CROSSBOW_SNAP else CombatFxKind.ARROW_RELEASE,
+                                if (u.isCrossbow) 0xFFFFEA98L else 0xFFF4F7FFL,
+                                0.18f,
+                                if (u.isCrossbow) 20f else 15f
                             )
                             if (curAmmo <= 0) {
                                 curRanged = false
@@ -2156,8 +2282,33 @@ object BattleEngine {
                                 else -> SoundManager.playMeleeHit(intensity = sInt, pan = sPan, isHeavy = false)
                             }
 
-                            if (nextParticles.size < 95 && Random.nextFloat() < 0.45f) {
-                                spawnSparks(nextParticles, enemy.x, enemy.y, if (blocked) 0xFFF3D58DL else 0xFFA62626L, 2)
+                            if (nextParticles.size < 120 && Random.nextFloat() < 0.78f) {
+                                spawnSparks(
+                                    nextParticles,
+                                    enemy.x,
+                                    enemy.y,
+                                    if (blocked) 0xFFFFE58FL else if (curWeaponKind == WeaponKind.TWO_HANDED) 0xFFFFC95EL else 0xFFF4F8FFL,
+                                    if (blocked) 4 else 3
+                                )
+                            }
+                            val isMountedLanceCharge = u.isMounted && curWeaponKind == WeaponKind.POLEARM && u.chargeMomentum >= 0.35f
+                            if (Random.nextFloat() < 0.65f || blocked || isAntiCavHit || isMountedLanceCharge || curWeaponKind == WeaponKind.TWO_HANDED) {
+                                spawnImpactFx(
+                                    nextImpactFx,
+                                    enemy.x,
+                                    enemy.y,
+                                    atan2(enemy.y - u.y, enemy.x - u.x),
+                                    when {
+                                        blocked -> CombatFxKind.SHIELD_BLOCK
+                                        isMountedLanceCharge -> CombatFxKind.LANCE_IMPACT
+                                        curWeaponKind == WeaponKind.TWO_HANDED -> CombatFxKind.HEAVY_CLEAVE
+                                        curWeaponKind == WeaponKind.POLEARM -> CombatFxKind.PIKE_THRUST
+                                        else -> CombatFxKind.MELEE_SLASH
+                                    },
+                                    if (blocked) 0xFFFFE586L else if (isMountedLanceCharge || curWeaponKind == WeaponKind.TWO_HANDED) 0xFFFFC95EL else 0xFFEAF4FFL,
+                                    if (blocked) 0.28f else if (isMountedLanceCharge) 0.30f else 0.24f,
+                                    if (isMountedLanceCharge) 38f else if (curWeaponKind == WeaponKind.TWO_HANDED) 34f else 24f
+                                )
                             }
                             if ((isFlank || isAntiCavHit) && nextPops.size < 20 && Random.nextFloat() < 0.35f) {
                                 val lbl = if (isAntiCavHit) "PIKE COUNTER -${mitigated.toInt()}!" else "FLANK -${mitigated.toInt()}"
@@ -2270,8 +2421,8 @@ object BattleEngine {
                                                 pan = spatialPan(listenerX, u.x)
                                             )
                                             combatAudioHits++
-                                            spawnDust(nextParticles, u.x, u.y, 2)
-                                            spawnSparks(nextParticles, u.x, u.y, 0xFFF3D58DL, 3)
+                                            spawnSparks(nextParticles, u.x, u.y, 0xFFFFE586L, 6)
+                                            spawnImpactFx(nextImpactFx, u.x, u.y, u.facingAngle, CombatFxKind.CHARGE_IMPACT, 0xFF9DF0C8L, 0.36f, 40f)
                                             if (nextPops.size < 20) {
                                                 nextPops.add(DamagePop("PIKE BRACE -${counterDmg.toInt()}!", u.x, u.y - 22f, 0xFF7BE0AD))
                                             }
@@ -2288,7 +2439,8 @@ object BattleEngine {
                                             val trampleDmg = trampleHit.damage.coerceAtLeast(1f)
                                             val nhp = other.hp - trampleDmg
                                             val scatterSpd = (145f + uSpeed * 1.15f) / oMass
-                                            spawnDust(nextParticles, other.x, other.y, 1)
+                                            spawnSparks(nextParticles, other.x, other.y, 0xFFFFDF86L, 3)
+                                            spawnImpactFx(nextImpactFx, other.x, other.y, u.facingAngle, CombatFxKind.CHARGE_IMPACT, 0xFFFFE08AL, 0.30f, 34f)
                                             if (nhp <= 0f) {
                                                 units[j] = other.copy(
                                                     hp = 0f, alive = false,
@@ -2426,6 +2578,7 @@ object BattleEngine {
                 weaponKind = curWeaponKind,
                 attackCooldown = if (usedAttack) aiCooldown else nextCd,
                 swingAnimTimer = if (usedAttack) aiSwingDur else nextSwing,
+                swingDuration = if (usedAttack) aiSwingDur else u.swingDuration,
                 hitFlashTimer = if (horseHaltedByPike) 0.22f else nextFlash,
                 hitRecoilTimer = if (horseHaltedByPike) 0.42f else nextRecoil,
                 knockbackTimer = if (horseHaltedByPike) 0.34f else nextKb,
@@ -2435,7 +2588,8 @@ object BattleEngine {
                 isRouting = nowRouting,
                 escaped = u.escaped || reachedEnemyEscape,
                 alive = if (reachedEnemyEscape) false else u.alive,
-                lastAttackWasThrow = if (usedAttack) threwJavelin else if (nextSwing > 0f) u.lastAttackWasThrow else false
+                lastAttackWasThrow = if (usedAttack) threwJavelin else if (nextSwing > 0f) u.lastAttackWasThrow else false,
+                lastShotAngle = if (usedAttack && (curRanged || threwJavelin)) shotAng else if (curRanged && u.isMounted && enemy != null) facing else shotAng
             )
         }
 
@@ -2467,7 +2621,20 @@ object BattleEngine {
                 }
             }
             if (hitWall) {
-                spawnDust(nextParticles, px, py, 1)
+                spawnSparks(nextParticles, px, py, 0xFFFFE6A4L, 4)
+                if (nextStuckProjectiles.size < 85) {
+                    nextStuckProjectiles.add(
+                        StuckProjectile(
+                            x = px,
+                            y = py,
+                            angle = atan2(nVy - nextVz * 0.35f, nVx),
+                            isJavelin = p.isJavelin,
+                            isCrossbowBolt = p.isCrossbowBolt,
+                            teamId = p.teamId,
+                            life = 8.5f
+                        )
+                    )
+                }
                 continue
             }
 
@@ -2532,10 +2699,23 @@ object BattleEngine {
                                         intensity = pInt,
                                         pan = pPan
                                     )
-                                    if (nextParticles.size < 96) {
-                                        spawnSparks(nextParticles, u.x, u.y, if (blocked) 0xFFFFE58FL else 0xFFD93829L, if (blocked) 4 else 5)
-                                        if (!blocked) spawnDust(nextParticles, u.x, u.y, 1)
+                                    if (nextParticles.size < 120) {
+                                        spawnSparks(nextParticles, u.x, u.y, if (blocked) 0xFFFFE58FL else 0xFFFFCA68L, if (blocked) 6 else 5)
                                     }
+                                    spawnImpactFx(
+                                        nextImpactFx,
+                                        u.x,
+                                        u.y,
+                                        atan2(nVy, nVx),
+                                        when {
+                                            blocked -> CombatFxKind.SHIELD_BLOCK
+                                            p.isJavelin -> CombatFxKind.JAVELIN_HIT
+                                            else -> CombatFxKind.ARROW_HIT
+                                        },
+                                        if (blocked) 0xFFFFE47AL else if (p.isJavelin) 0xFFFFC95EL else 0xFFFFFFFFL,
+                                        if (blocked) 0.28f else 0.22f,
+                                        if (p.isJavelin) 30f else 22f
+                                    )
                                     val projLen = hypot(nVx, nVy).coerceAtLeast(1f)
                                     val hitImp = (if (p.isJavelin) 128f else 62f) / u.mass.coerceAtLeast(0.8f)
                                     if (nextHp <= 0f) {
@@ -2570,7 +2750,20 @@ object BattleEngine {
             if (!hitTarget && (nextZ > 0f || nextVz > 0f)) {
                 survivingProjectiles.add(p.copy(x = px, y = py, vx = nVx, vy = nVy, zHeight = nextZ, vz = nextVz, lifeRemaining = rem))
             } else if (!hitTarget && nextZ <= 0f) {
-                spawnDust(nextParticles, px, py, 2)
+                if (nextStuckProjectiles.size >= 85) {
+                    nextStuckProjectiles.removeAt(0)
+                }
+                nextStuckProjectiles.add(
+                    StuckProjectile(
+                        x = px,
+                        y = py,
+                        angle = atan2(nVy - nextVz * 0.35f, nVx),
+                        isJavelin = p.isJavelin,
+                        isCrossbowBolt = p.isCrossbowBolt,
+                        teamId = p.teamId,
+                        life = 8.5f
+                    )
+                )
             }
         }
 
@@ -2819,6 +3012,8 @@ object BattleEngine {
             units = units,
             projectiles = survivingProjectiles,
             particles = nextParticles,
+            impactFx = nextImpactFx,
+            stuckProjectiles = nextStuckProjectiles,
             damagePops = nextPops,
             siegeGate = gate,
             playerReserveQueue = nextPlayerReserves,

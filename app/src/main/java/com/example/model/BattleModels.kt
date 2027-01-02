@@ -123,7 +123,9 @@ data class BattleUnit(
     val knockbackTimer: Float = 0f,
     val staggerTimer: Float = 0f,
     val elevation: Float = 0f,
-    val lastAttackWasThrow: Boolean = false
+    val lastAttackWasThrow: Boolean = false,
+    val swingDuration: Float = 0.52f,
+    val lastShotAngle: Float = facingAngle
 )
 
 data class BattleParticle(
@@ -163,6 +165,42 @@ data class BattleProjectile(
     val isCrossbowBolt: Boolean = false,
     val armorPierce: Float = 0f,
     val drag: Float = if (isJavelin) 0.14f else if (isCrossbowBolt) 0.05f else 0.08f
+)
+
+enum class CombatFxKind {
+    MELEE_SLASH,
+    HEAVY_CLEAVE,
+    PIKE_THRUST,
+    SHIELD_BLOCK,
+    ARROW_RELEASE,
+    CROSSBOW_SNAP,
+    ARROW_HIT,
+    JAVELIN_HIT,
+    CHARGE_IMPACT,
+    LANCE_IMPACT
+}
+
+data class BattleImpactFx(
+    val x: Float,
+    val y: Float,
+    val angle: Float,
+    val kind: CombatFxKind,
+    val colorHex: Long,
+    val life: Float,
+    val maxLife: Float,
+    val radius: Float = 26f
+)
+
+data class StuckProjectile(
+    val x: Float,
+    val y: Float,
+    val angle: Float,
+    val isJavelin: Boolean,
+    val isCrossbowBolt: Boolean,
+    val teamId: Int,
+    val life: Float,
+    val maxLife: Float = 8.5f,
+    val wobbleTimer: Float = 0.36f
 )
 
 data class BattleObstacle(
@@ -271,6 +309,8 @@ data class BattleState(
     val units: List<BattleUnit>,
     val projectiles: List<BattleProjectile> = emptyList(),
     val particles: List<BattleParticle> = emptyList(),
+    val impactFx: List<BattleImpactFx> = emptyList(),
+    val stuckProjectiles: List<StuckProjectile> = emptyList(),
     val damagePops: List<DamagePop> = emptyList(),
     val obstacles: List<BattleObstacle> = emptyList(),
     val siegeGate: SiegeGateState? = null,

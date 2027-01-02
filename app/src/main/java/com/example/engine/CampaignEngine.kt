@@ -778,12 +778,33 @@ object CampaignEngine {
                     anchor.y + Random.nextInt(-120, 121)
                 )
                 val (tx, ty) = CalradiaNavGraph.clampToNearestLand(rx + 80f, ry + 50f)
+                val (banditName, banditTroops) = when {
+                    ry < 440f -> "Sea Raiders" to listOf(
+                        PartyTroopStack("bandit_sea_raider", 6 + Random.nextInt(6)),
+                        PartyTroopStack("bandit_sea_warrior", 2 + Random.nextInt(3))
+                    )
+                    ry > 1650f -> "Desert Bandits" to listOf(
+                        PartyTroopStack("bandit_desert_bedouin", 6 + Random.nextInt(6)),
+                        PartyTroopStack("bandit_desert_harami", 2 + Random.nextInt(3))
+                    )
+                    rx > 2550f -> "Steppe Marauders" to listOf(
+                        PartyTroopStack("bandit_steppe_raider", 6 + Random.nextInt(6)),
+                        PartyTroopStack("bandit_steppe_marauder", 2 + Random.nextInt(3))
+                    )
+                    rx in 900f..1350f -> "Forest Bandits" to listOf(
+                        PartyTroopStack("bandit_forest_bushwhacker", 6 + Random.nextInt(6)),
+                        PartyTroopStack("bandit_forest_freebooter", 2 + Random.nextInt(3))
+                    )
+                    else -> "Mountain Looters" to listOf(
+                        PartyTroopStack("bandit_looter", 5 + Random.nextInt(5)),
+                        PartyTroopStack("bandit_mountain_brigand", 3 + Random.nextInt(3)),
+                        PartyTroopStack("bandit_mountain_highwayman", 1 + Random.nextInt(2))
+                    )
+                }
                 party.copy(
+                    name = banditName,
                     x = rx, y = ry, targetX = tx, targetY = ty,
-                    troops = listOf(
-                        PartyTroopStack("bandit_looter", 7 + Random.nextInt(8)),
-                        PartyTroopStack("bandit_raider", 2 + Random.nextInt(4))
-                    ),
+                    troops = banditTroops,
                     defeatedUntilDay = 0,
                     routeWaypoints = emptyList(),
                     clashingWithName = null,
@@ -832,7 +853,12 @@ object CampaignEngine {
                     targetX = dest.x, targetY = dest.y,
                     targetSettlementId = dest.id,
                     routeWaypoints = CalradiaNavGraph.findLandRoute(tx, ty, dest.x, dest.y),
-                    troops = listOf(PartyTroopStack("merc_sellsword", 12), PartyTroopStack("merc_watchman", 6)),
+                    troops = listOf(
+                        PartyTroopStack("merc_sellsword", 8),
+                        PartyTroopStack("merc_crossbow", 4),
+                        PartyTroopStack("merc_armed_trader", 3),
+                        PartyTroopStack("merc_scout", 3)
+                    ),
                     defeatedUntilDay = 0,
                     clashingWithName = null,
                     clashAnimTicks = 0

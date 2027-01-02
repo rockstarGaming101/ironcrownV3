@@ -151,11 +151,54 @@ object WorldCatalog {
         TroopType("bat_fiann", "Battanian Fiann", CultureId.BATTANIA, 5, TroopFormation.ARCHERS, 136, 44, 25, 104f, 400f, 15, 250, 200, 415, listOf("bat_fiann_champion"), false, false, true, WeaponKind.BOW, false, false, false),
         TroopType("bat_fiann_champion", "Fiann Champion", CultureId.BATTANIA, 6, TroopFormation.ARCHERS, 156, 53, 30, 106f, 425f, 19, 345, 0, 9999, emptyList(), false, false, true, WeaponKind.BOW, false, false, false),
 
-        // MERCENARIES & BANDITS
-        TroopType("merc_sellsword", "Hired Sellsword", null, 3, TroopFormation.INFANTRY, 105, 25, 20, 94f, 36f, 9, 120, 110, 220, listOf("merc_watchman"), true, false, false, WeaponKind.ONE_HANDED, false, false, false),
+        // ============================================================
+        // MERCENARIES & BANDITS — Expanded Bannerlord Trees (10 + 12)
+        // ============================================================
+        TroopType("merc_watchman_foot", "Mercenary Watchman", null, 2, TroopFormation.INFANTRY, 84, 17, 13, 94f, 36f, 4, 48, 65, 150, listOf("merc_sellsword", "merc_crossbow", "merc_maceman"), true, false, false, WeaponKind.ONE_HANDED, false, false, false),
+        TroopType("merc_sellsword", "Hired Sellsword", null, 3, TroopFormation.INFANTRY, 105, 25, 20, 94f, 36f, 9, 120, 110, 220, listOf("merc_watchman", "merc_hired_blade"), true, false, false, WeaponKind.ONE_HANDED, false, false, false),
         TroopType("merc_watchman", "Company Guard", null, 4, TroopFormation.CAVALRY, 135, 31, 26, 165f, 42f, 13, 195, 0, 9999, emptyList(), true, true, false, WeaponKind.POLEARM, false, false, false),
-        TroopType("bandit_looter", "Mountain Looter", null, 1, TroopFormation.INFANTRY, 56, 10, 4, 92f, 32f, 1, 15, 30, 90, listOf("bandit_raider"), false, false, false, WeaponKind.ONE_HANDED, false, false, false),
-        TroopType("bandit_raider", "Sea & Forest Raider", null, 2, TroopFormation.ARCHERS, 76, 20, 10, 96f, 275f, 3, 40, 0, 9999, emptyList(), false, false, true, WeaponKind.BOW, false, false, false)
+        TroopType("merc_hired_blade", "Hired Blade", null, 5, TroopFormation.INFANTRY, 146, 35, 35, 92f, 40f, 14, 215, 0, 9999, emptyList(), true, false, false, WeaponKind.ONE_HANDED, false, false, false),
+        TroopType("merc_crossbow", "Mercenary Crossbowman", null, 3, TroopFormation.ARCHERS, 90, 28, 17, 88f, 330f, 7, 94, 105, 230, listOf("merc_hired_crossbow"), true, false, true, WeaponKind.BOW, false, false, true),
+        TroopType("merc_hired_crossbow", "Hired Crossbow", null, 4, TroopFormation.ARCHERS, 110, 34, 24, 88f, 355f, 11, 155, 0, 9999, emptyList(), true, false, true, WeaponKind.BOW, false, false, true),
+        TroopType("merc_maceman", "Mercenary Maceman", null, 4, TroopFormation.INFANTRY, 122, 34, 23, 94f, 42f, 10, 138, 140, 290, listOf("merc_hired_pike"), false, false, false, WeaponKind.TWO_HANDED, false, false, false),
+        TroopType("merc_hired_pike", "Hired Pikeman", null, 5, TroopFormation.INFANTRY, 142, 38, 33, 91f, 54f, 13, 205, 0, 9999, emptyList(), false, false, false, WeaponKind.POLEARM, true, false, false),
+        TroopType("merc_scout", "Mercenary Scout", null, 3, TroopFormation.CAVALRY, 112, 24, 19, 174f, 44f, 8, 112, 125, 245, listOf("merc_watchman"), true, true, false, WeaponKind.POLEARM, false, false, false),
+        TroopType("merc_armed_trader", "Armed Trader", null, 3, TroopFormation.HORSE_ARCHERS, 102, 23, 15, 168f, 290f, 7, 98, 115, 230, listOf("merc_scout"), false, true, true, WeaponKind.BOW, false, false, false),
+
+        TroopType("bandit_looter", "Mountain Looter", null, 1, TroopFormation.INFANTRY, 56, 10, 4, 92f, 32f, 1, 15, 30, 90, listOf("bandit_raider", "bandit_mountain_brigand", "bandit_forest_bushwhacker"), false, false, false, WeaponKind.ONE_HANDED, false, false, false),
+        TroopType("bandit_raider", "Sea & Forest Raider", null, 2, TroopFormation.ARCHERS, 76, 20, 10, 96f, 275f, 3, 40, 0, 9999, emptyList(), false, false, true, WeaponKind.BOW, false, false, false),
+        TroopType("bandit_forest_bushwhacker", "Forest Bushwhacker", null, 2, TroopFormation.ARCHERS, 74, 21, 9, 98f, 300f, 3, 42, 65, 150, listOf("bandit_forest_freebooter"), false, false, true, WeaponKind.BOW, false, false, false),
+        TroopType("bandit_forest_freebooter", "Forest Freebooter", null, 3, TroopFormation.ARCHERS, 92, 27, 14, 100f, 340f, 6, 86, 0, 9999, emptyList(), false, false, true, WeaponKind.BOW, false, false, false),
+        TroopType("bandit_sea_raider", "Sea Raider", null, 3, TroopFormation.INFANTRY, 106, 25, 19, 98f, 38f, 6, 88, 105, 215, listOf("bandit_sea_warrior"), true, false, false, WeaponKind.ONE_HANDED, false, true, false),
+        TroopType("bandit_sea_warrior", "Sea Raider Warrior", null, 4, TroopFormation.INFANTRY, 132, 34, 25, 100f, 44f, 10, 146, 0, 9999, emptyList(), false, false, false, WeaponKind.TWO_HANDED, false, true, false),
+        TroopType("bandit_mountain_brigand", "Mountain Brigand", null, 2, TroopFormation.INFANTRY, 84, 18, 12, 96f, 42f, 4, 46, 65, 155, listOf("bandit_mountain_highwayman"), true, false, false, WeaponKind.POLEARM, false, false, false),
+        TroopType("bandit_mountain_highwayman", "Highwayman", null, 3, TroopFormation.CAVALRY, 114, 26, 20, 174f, 44f, 8, 116, 0, 9999, emptyList(), true, true, false, WeaponKind.POLEARM, false, false, false),
+        TroopType("bandit_steppe_raider", "Steppe Raider", null, 2, TroopFormation.HORSE_ARCHERS, 92, 21, 12, 174f, 290f, 5, 68, 85, 180, listOf("bandit_steppe_marauder"), false, true, true, WeaponKind.BOW, false, false, false),
+        TroopType("bandit_steppe_marauder", "Steppe Marauder", null, 3, TroopFormation.HORSE_ARCHERS, 112, 27, 18, 178f, 325f, 8, 118, 0, 9999, emptyList(), false, true, true, WeaponKind.BOW, false, false, false),
+        TroopType("bandit_desert_bedouin", "Bedouin Rover", null, 2, TroopFormation.CAVALRY, 92, 20, 13, 176f, 42f, 5, 66, 80, 175, listOf("bandit_desert_harami"), true, true, false, WeaponKind.POLEARM, false, true, false),
+        TroopType("bandit_desert_harami", "Desert Harami", null, 3, TroopFormation.CAVALRY, 116, 28, 21, 180f, 45f, 9, 124, 0, 9999, emptyList(), true, true, false, WeaponKind.POLEARM, false, true, false),
+
+        // ============================================================
+        // SETTLEMENT MILITIA (4 dedicated garrison lines)
+        // ============================================================
+        TroopType("militia_spearman", "Militia Spearman", null, 2, TroopFormation.INFANTRY, 82, 16, 13, 90f, 42f, 3, 38, 60, 145, listOf("militia_vet_spearman"), true, false, false, WeaponKind.POLEARM, true, false, false),
+        TroopType("militia_vet_spearman", "Veteran Militia Spearman", null, 3, TroopFormation.INFANTRY, 102, 22, 20, 90f, 44f, 5, 76, 0, 9999, emptyList(), true, false, false, WeaponKind.POLEARM, true, false, false),
+        TroopType("militia_archer", "Militia Archer", null, 2, TroopFormation.ARCHERS, 72, 19, 9, 92f, 295f, 3, 40, 60, 145, listOf("militia_vet_archer"), false, false, true, WeaponKind.BOW, false, false, false),
+        TroopType("militia_vet_archer", "Veteran Militia Archer", null, 3, TroopFormation.ARCHERS, 90, 26, 15, 92f, 330f, 5, 80, 0, 9999, emptyList(), false, false, true, WeaponKind.BOW, false, false, false),
+
+        // ============================================================
+        // MINOR CLANS — Iconic Calradian Freelance Orders (10)
+        // ============================================================
+        TroopType("minor_skolder_broda", "Skolder Veteran Broda", CultureId.STYRGJA, 4, TroopFormation.INFANTRY, 138, 37, 29, 96f, 44f, 12, 178, 0, 9999, emptyList(), false, false, false, WeaponKind.TWO_HANDED, false, true, false),
+        TroopType("minor_wolfskin", "Wolfskin", CultureId.BATTANIA, 4, TroopFormation.INFANTRY, 128, 39, 19, 108f, 46f, 11, 168, 0, 9999, emptyList(), false, false, false, WeaponKind.TWO_HANDED, false, true, false),
+        TroopType("minor_ghilman", "Ghilman", CultureId.ASARAI, 5, TroopFormation.CAVALRY, 164, 38, 34, 176f, 42f, 16, 255, 0, 9999, emptyList(), true, true, false, WeaponKind.ONE_HANDED, false, false, false),
+        TroopType("minor_jawwal_camelry", "Jawwal Bedouin", CultureId.ASARAI, 4, TroopFormation.CAVALRY, 142, 32, 24, 172f, 46f, 12, 182, 0, 9999, emptyList(), true, true, false, WeaponKind.POLEARM, false, true, false),
+        TroopType("minor_karakhergit", "Karakhergit Rider", CultureId.KHUZAAR, 4, TroopFormation.HORSE_ARCHERS, 128, 33, 24, 182f, 345f, 13, 192, 0, 9999, emptyList(), false, true, true, WeaponKind.BOW, false, false, false),
+        TroopType("minor_lakepike", "Lake Rat Wrecker", CultureId.STYRGJA, 4, TroopFormation.INFANTRY, 126, 33, 26, 93f, 52f, 10, 148, 0, 9999, emptyList(), false, false, false, WeaponKind.POLEARM, true, false, false),
+        TroopType("minor_hidden_hand", "Hidden Pawn", CultureId.EMPIRE, 4, TroopFormation.INFANTRY, 116, 36, 20, 106f, 38f, 10, 152, 0, 9999, emptyList(), false, false, false, WeaponKind.ONE_HANDED, false, true, false),
+        TroopType("minor_triarii", "Triarii", CultureId.EMPIRE, 5, TroopFormation.INFANTRY, 152, 36, 36, 90f, 48f, 14, 224, 0, 9999, emptyList(), true, false, false, WeaponKind.POLEARM, true, false, false),
+        TroopType("minor_forest_outlaw", "Forester Outlaw", CultureId.BATTANIA, 5, TroopFormation.ARCHERS, 124, 42, 22, 102f, 390f, 14, 218, 0, 9999, emptyList(), false, false, true, WeaponKind.BOW, false, false, false),
+        TroopType("minor_beni_zilal", "Beni Zilal Royal Guard", CultureId.ASARAI, 5, TroopFormation.CAVALRY, 168, 41, 35, 180f, 47f, 16, 262, 0, 9999, emptyList(), true, true, false, WeaponKind.POLEARM, false, false, false)
     ).associateBy { it.id }
 
     fun starterRecruitFor(culture: CultureId): String = when (culture) {
@@ -810,8 +853,10 @@ object WorldCatalog {
                     targetY = dest.y,
                     targetSettlementId = dest.id,
                     troops = listOf(
-                        PartyTroopStack("merc_sellsword", 12),
-                        PartyTroopStack("merc_watchman", 6)
+                        PartyTroopStack("merc_sellsword", 8),
+                        PartyTroopStack("merc_crossbow", 4),
+                        PartyTroopStack("merc_armed_trader", 3),
+                        PartyTroopStack("merc_scout", 3)
                     ),
                     gold = 1800,
                     speed = 84f,
@@ -834,12 +879,28 @@ object WorldCatalog {
             val (tx, ty) = CalradiaNavGraph.clampToNearestLand(bx + 85f, by - 55f)
             val looterCount = 7 + (idx % 5) * 2
             val raiderCount = 2 + (idx % 4)
-            val banditName = when {
-                by < 440f -> "Sea Raiders"
-                by > 1650f -> "Desert Bandits"
-                bx > 2550f -> "Steppe Marauders"
-                bx in 900f..1350f -> "Forest Bandits"
-                else -> "Mountain Looters"
+            val (banditName, banditTroops) = when {
+                by < 440f -> "Sea Raiders" to listOf(
+                    PartyTroopStack("bandit_sea_raider", looterCount),
+                    PartyTroopStack("bandit_sea_warrior", raiderCount)
+                )
+                by > 1650f -> "Desert Bandits" to listOf(
+                    PartyTroopStack("bandit_desert_bedouin", looterCount),
+                    PartyTroopStack("bandit_desert_harami", raiderCount)
+                )
+                bx > 2550f -> "Steppe Marauders" to listOf(
+                    PartyTroopStack("bandit_steppe_raider", looterCount),
+                    PartyTroopStack("bandit_steppe_marauder", raiderCount)
+                )
+                bx in 900f..1350f -> "Forest Bandits" to listOf(
+                    PartyTroopStack("bandit_forest_bushwhacker", looterCount),
+                    PartyTroopStack("bandit_forest_freebooter", raiderCount)
+                )
+                else -> "Mountain Looters" to listOf(
+                    PartyTroopStack("bandit_looter", maxOf(4, looterCount - 2)),
+                    PartyTroopStack("bandit_mountain_brigand", 3 + (idx % 3)),
+                    PartyTroopStack("bandit_mountain_highwayman", maxOf(1, raiderCount - 1))
+                )
             }
             list.add(
                 WorldParty(
@@ -851,10 +912,7 @@ object WorldCatalog {
                     y = by,
                     targetX = tx,
                     targetY = ty,
-                    troops = listOf(
-                        PartyTroopStack("bandit_looter", looterCount),
-                        PartyTroopStack("bandit_raider", raiderCount)
-                    ),
+                    troops = banditTroops,
                     gold = 160 + idx * 45,
                     speed = 80f,
                     aiState = PartyAiState.RAID
